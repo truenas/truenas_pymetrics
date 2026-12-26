@@ -1,0 +1,14 @@
+#!/usr/bin/make -f
+export DH_VERBOSE = 1
+
+export PYBUILD_NAME=truenas-pymetrics
+
+%:
+	dh $@ --with python3 --buildsystem=pybuild
+
+override_dh_auto_test:
+
+# Middleware starts the service. An enabled service would also start on the
+# standby controller at each boot.
+override_dh_installsystemd:
+	dh_installsystemd --name=truenas_metrics --no-enable --no-start

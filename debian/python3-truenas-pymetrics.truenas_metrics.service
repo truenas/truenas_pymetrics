@@ -1,0 +1,30 @@
+[Unit]
+Description=TrueNAS metrics
+Documentation=https://github.com/truenas/truenas_pymetrics
+# netdata and this service never run at the same time
+Conflicts=netdata.service
+After=netdata.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/truenas_metrics
+Restart=on-failure
+RestartSec=30
+TimeoutStartSec=30
+# A failover waits for the stop, and a kill loses at most the last minute
+TimeoutStopSec=3
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=truenas_metrics
+
+MemoryMax=128M
+NoNewPrivileges=yes
+# SQLite can need a temporary file for a query
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+ReadWritePaths=/var/db/system/metrics
