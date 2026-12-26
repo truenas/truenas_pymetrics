@@ -233,6 +233,31 @@ def test_queries_use_the_primary_key(path: Path, writer: Writer, monkeypatch: py
     assert not any("SCAN s" in plan for plan in plans)
 
 
+def test_a_busy_thread_does_not_slow_down_each_row(path: Path, writer: Writer) -> None:
+    for tick in range(1000):
+        writer.write(DISK, T0 + tick * 5, {"a": sample(tick, 1)})
+    writer.commit()
+    stop = threading.Event()
+
+    def work() -> None:
+        while not stop.is_set():
+            pass
+
+    thread = threading.Thread(target=work)
+    thread.start()
+    try:
+        begin = time.monotonic()
+        with Reader(path) as reader:
+            result = reader.query(DISK, ["reads"], T0, T0 + 4995, 1000)
+        took = time.monotonic() - begin
+    finally:
+        stop.set()
+        thread.join()
+    assert result.entities[0].fields["reads"] == list(range(1000))
+    # One wait of 5 ms for each row would take 5 seconds
+    assert took < 2
+
+
 def test_the_writer_is_not_blocked_by_a_reader(path: Path) -> None:
     writer = Writer(path, COLLECTORS)
     writer.write(DISK, T0, {"a": sample(1, 1)})
