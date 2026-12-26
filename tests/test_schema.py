@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 import sqlite3
 
@@ -56,7 +57,7 @@ def test_an_older_daemon_writes_to_a_newer_database(path: Path) -> None:
 
 
 def test_a_failed_change_of_the_schema_leaves_no_transaction(path: Path) -> None:
-    broken = COLLECTORS + (DISK.__class__(name="bad name", interval=5, fields=DISK.fields),)
+    broken = COLLECTORS + (replace(DISK, name="bad name"),)
     with pytest.raises(sqlite3.OperationalError):
         open_database(path, broken)
     db = sqlite3.connect(path)
