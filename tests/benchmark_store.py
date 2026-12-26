@@ -5,13 +5,15 @@ from pathlib import Path
 import random
 import time
 
-from truenas_pymetrics.collectors import CollectorSpec, Field, Peak, Sample
+from tests.specs import no_collector
+from truenas_pymetrics.collectors.spec import CollectorSpec, Field, Peak, Sample
+from truenas_pymetrics.rates import field_rate
 from truenas_pymetrics.store import Reader, Writer
 
 START = 1_800_000_000
 FIELDS = tuple(Field(name=f"field{number}", kind="total", unit="", description="") for number in range(17))
-PEAKS = tuple(Peak(name=f"peak{number}", unit="", description="") for number in range(3))
-DISK = CollectorSpec(name="disk", interval=5, fields=FIELDS, peaks=PEAKS)
+PEAKS = tuple(Peak(name=f"peak{number}", unit="", description="", rate=field_rate(number)) for number in range(3))
+DISK = CollectorSpec(name="disk", interval=5, fields=FIELDS, create=no_collector, peaks=PEAKS)
 
 
 def fill(path: Path, disks: int, hours: float) -> None:
