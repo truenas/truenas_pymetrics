@@ -52,6 +52,33 @@ different on each controller. The key is the first of these that a disk has:
 - After a change, the counts can be from the old disk and the key from the new one, so this disk has no row for one
   tick.
 
+## Network
+
+The entities are physical ports, bonds, bridges and VLANs. Interfaces of containers and virtual machines are left out,
+and also the names in the setting `ignore_interfaces`. These are complete names, because `eno1` as a prefix would also
+hide `eno10`.
+
+The kernel needs a lock for the answer that a driver can hold for many seconds, so this collector has its own thread.
+
+### RDMA
+
+RDMA traffic does not go through the network stack, so the normal counters of an interface do not have it. The MAC of
+the port counts all traffic.
+
+- `rx_bytes`, `tx_bytes`, `rx_packets` and `tx_packets` come from the MAC when the driver gives its counters. The mlx5
+  driver does. The counters of the network stack are then in the fields that begin with `stack_`, and the difference is
+  about the RDMA traffic.
+- The MAC counters come from `get_mac_stats` of `truenas_pynetif`, which needs one register read and about 0.1 ms for
+  each port. `ethtool -S` has the same counters, but the driver updates about 20 groups of counters for it, which takes
+  1.4 to 3 ms.
+- The difference is not exact. The MAC also counts the 4 bytes of the checksum of each frame and the traffic of virtual
+  functions.
+- When the request for a port fails, the traffic is null. The counters of the stack are much lower, so they would look
+  like a reset and then like a large peak.
+- The kernel adds up a bond from the counters of the stack. When a member has MAC counters, the collector adds up the
+  traffic of the members, and a change of the members is a reset.
+- A VLAN or a bridge shows only the traffic of the network stack. RDMA on a VLAN is in the traffic of its port or bond.
+
 ## CPU
 
 The source is `/proc/stat`, with one entity for the whole system and one for each thread. There are no reset fields,
