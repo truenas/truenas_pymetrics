@@ -48,6 +48,46 @@ def test_gaps_are_null_and_the_start_moves_back(path: Path, writer: Writer) -> N
     assert (wide.step, wide.entities[0].fields) == (10, {"reads": [100, None, 120]})
 
 
+def test_a_coarse_table_gives_the_same_values(path: Path, writer: Writer) -> None:
+    for ts in range(T0, T0 + 7201, 5):
+        # One tick is missing in all tables
+        if ts != T0 + 3000:
+            writer.write(DISK, ts, {"a": sample(ts - T0, ts % 7)})
+    writer.commit()
+    with Reader(path) as reader:
+        result = reader.query(DISK, ["reads", "queue"], T0, T0 + 7200, 20)
+    assert result.step == 600
+    assert result.entities[0].fields["reads"] == [None if ts == T0 + 3000 else ts - T0 for ts in result.ts]
+    assert result.entities[0].fields["queue"] == [None if ts == T0 + 3000 else ts % 7 for ts in result.ts]
+
+
+def test_readers_that_start_together_do_not_lock_each_other_out(path: Path) -> None:
+    writer = Writer(path, COLLECTORS)
+    writer.write(DISK, T0, {"a": sample(1, 1)})
+    writer.close()
+    errors: list[Exception] = []
+    for _ in range(20):
+        # Without these files, the first reader needs a lock to make them
+        for suffix in ("-wal", "-shm"):
+            Path(f"{path}{suffix}").unlink(missing_ok=True)
+        barrier = threading.Barrier(8)
+
+        def query() -> None:
+            barrier.wait()
+            try:
+                with Reader(path) as reader:
+                    assert reader.query(DISK, ["reads"], T0, T0, 10).entities[0].fields == {"reads": [1]}
+            except sqlite3.Error as error:
+                errors.append(error)
+
+        threads = [threading.Thread(target=query) for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    assert errors == []
+
+
 def test_requested_keys_keep_their_order_and_unknown_ones_are_null(path: Path, writer: Writer) -> None:
     writer.write(DISK, T0, {key: sample(1, 1, name=key) for key in ("sda", "sdb", "sdc")})
     writer.commit()

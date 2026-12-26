@@ -10,10 +10,23 @@ from typing import Any, Self
 from urllib.parse import quote
 
 from truenas_pymetrics.collectors.spec import CollectorSpec
-from truenas_pymetrics.store.plan import Grid, choose_table, make_grid
+from truenas_pymetrics.store.plan import Grid, choose_table
 from truenas_pymetrics.store.schema import ALL_ENTITIES, Table, collector_tables, table_columns
 
-__all__ = ("Entity", "QueryResult", "QueryTooLargeError", "Reader", "Series", "natural_key", "open_read_only")
+__all__ = (
+    "LOCK_WAIT",
+    "Entity",
+    "QueryResult",
+    "QueryTooLargeError",
+    "Reader",
+    "Series",
+    "natural_key",
+    "open_read_only",
+)
+
+
+# How long a query waits for a locked database, in seconds
+LOCK_WAIT = 0.25
 
 
 class QueryTooLargeError(Exception):
@@ -54,9 +67,14 @@ def natural_key(text: str) -> list[tuple[int, int, str]]:
 def open_read_only(path: Path) -> sqlite3.Connection | None:
     """Open the database for queries. A missing file gives None."""
     try:
-        # With a timeout, a query could wait longer for a locked database than a failover can wait for the query
+        # The first readers of a database without a writer lock each other out for a moment. The wait is short, because
+        # a failover waits for the query.
         return sqlite3.connect(
-            f"file:{quote(str(path))}?mode=ro", uri=True, timeout=0, isolation_level=None, check_same_thread=False
+            f"file:{quote(str(path))}?mode=ro",
+            uri=True,
+            timeout=LOCK_WAIT,
+            isolation_level=None,
+            check_same_thread=False,
         )
     except sqlite3.OperationalError:
         if path.exists():
@@ -157,8 +175,7 @@ class Reader:
                 first = self.select(f"SELECT MIN(ts) FROM {table.name} WHERE ts >= ?", (start,))[0][0]
                 if first is not None:
                     first_rows[table.name] = first
-        table = choose_table(tables, first_rows) or tables[0]
-        grid = make_grid(start, end, table.interval, points)
+        table, grid = choose_table(tables, first_rows, start, end, points)
 
         stored = self.stored_entities(collector.name)
         wanted = sorted(stored, key=natural_key) if keys is None else list(dict.fromkeys(keys))

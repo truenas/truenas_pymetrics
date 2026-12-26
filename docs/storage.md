@@ -84,7 +84,9 @@ A query has a start, an end and a maximum number of points.
    most 1 hour after the earliest of these. This also works for a new system, for a system that was off for a long time
    and after a limit was raised.
 2. Use the smallest step that is a multiple of the interval of the table and gives at most the maximum number of points.
-3. Look up the rows of each point with the primary key. A scan of the range would read the rows of all entities.
+3. When the step is at least the interval of a coarser table that also has the start, use that table and round the step up
+   to a multiple of its interval. The rows of these times are the same, but they are much closer together on the disk.
+4. Look up the rows of each point with the primary key. A scan of the range would read the rows of all entities.
 
 A query for a peak uses only the `_5m` or the `_1h` table and reads each row of the range, because a step must not skip
 a peak. Each point has the highest peak since the point before it.
@@ -107,16 +109,31 @@ After 30 days only the `_1h` tables grow.
 
 ## Page size and record size
 
-These measurements have 1,200 simulated disks with 11 counters. The writes include the parity of raidz. A cold read gets
-2,880 points of one disk, with no data in the ARC.
+These measurements have 1,200 simulated disks with 11 counters. The writes include the parity of raidz.
 
-| Page / record | HDD writes per day | NVMe writes per day | HDD cold read | NVMe cold read |
-|---------------|--------------------|---------------------|---------------|----------------|
-| 16K / 16K | 9.1 GB | 11.9 GB | 2.1 s | 0.6 s |
-| 64K / 64K | 8.0 GB | 11.4 GB | 2.0 s | 1.3 s |
-| 16K / 128K | 7.2 GB | 10.9 GB | 2.3 s | 2.0 s |
+| Page / record | HDD writes per day | NVMe writes per day |
+|---------------|--------------------|---------------------|
+| 16K / 16K | 9.1 GB | 11.9 GB |
+| 64K / 64K | 8.0 GB | 11.4 GB |
+| 16K / 128K | 7.2 GB | 10.9 GB |
 
-Pages of 16K in records of 128K write the least. The dataset must set `recordsize=128K`. Otherwise it can inherit 1M
-from the pool, and each point of a query then reads 8 times more data.
+Pages of 16K in records of 128K write the least. The dataset must set `recordsize=128K`. Otherwise it can inherit 1M from
+the pool, and each point of a query then reads 8 times more data.
+
+## Read times
+
+These are the times for a graph of one disk on a system with 1,200 disks, when no data is in memory. The pools are raidz1.
+
+| Graph | Table | HDD | NVMe |
+|-------|-------|-----|------|
+| 24 hours with 2,880 points | `_5s` | 9.4 s | 2.8 s |
+| 7 days with 673 points | `_5m` | 1.2 s | 0.5 s |
+
+The rows of one tick are together in the file, because each tick is then one write in one place. A graph of one disk needs
+one row from each of many ticks. With 1,200 disks, the ticks are so far apart that a hard disk must seek for each point.
+Rows in the order of the disks would make such a graph fast, but each commit would then write to 1,200 places.
+
+Most graphs are faster than this. New rows stay in the ARC, and the first graph then needs 0.6 s on the HDD system. More
+connections at the same time do not help much, because all disks of a raidz group seek together.
 
 `python3 -m tests.benchmark_store` measures the writes and the reads with all counters of a disk.
