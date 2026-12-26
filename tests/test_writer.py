@@ -115,9 +115,9 @@ def test_abandon_drops_the_rows_and_the_entities_since_the_last_commit(path: Pat
 
 def test_the_last_run_is_the_newest_row_and_not_the_highest_time(writer: Writer) -> None:
     assert writer.last_run() is None
-    writer.add_run(Run(ts=T0, boot_id="one", controller="A"))
-    writer.add_run(Run(ts=T0 - 9000, boot_id="two", controller="B"))
-    assert writer.last_run() == Run(ts=T0 - 9000, boot_id="two", controller="B")
+    writer.add_run(Run(ts=T0, boot_id="one", boot_time=T0, controller="A"))
+    writer.add_run(Run(ts=T0 - 9000, boot_id="two", boot_time=T0, controller="B"))
+    assert writer.last_run() == Run(ts=T0 - 9000, boot_id="two", boot_time=T0, controller="B")
 
 
 def test_resets_can_be_written_two_times_and_removed(writer: Writer) -> None:

@@ -40,6 +40,7 @@ SHARED_TABLES = (
         id INTEGER PRIMARY KEY,
         ts INTEGER NOT NULL,
         boot_id TEXT NOT NULL,
+        boot_time INTEGER NOT NULL,
         controller TEXT NOT NULL
     )""",
     """CREATE TABLE IF NOT EXISTS resets (

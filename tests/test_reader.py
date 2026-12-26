@@ -149,7 +149,7 @@ def test_resets_and_failovers_are_after_the_first_point(path: Path, writer: Writ
     writer.add_reset(T0 + 5, b)
     writer.add_reset(T0 + 10, b)
     for ts, name in ((T0 - 50, ""), (T0 + 1, "A"), (T0 + 2, "A"), (T0 + 7, "B"), (T0 + 15, "A"), (T0 + 90, "B")):
-        writer.add_run(Run(ts=ts, boot_id=name, controller=name))
+        writer.add_run(Run(ts=ts, boot_id=name, boot_time=T0, controller=name))
     writer.commit()
     with Reader(path) as reader:
         result = reader.query(DISK, ["reads"], T0, T0 + 20, 100)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass
 import logging
 from pathlib import Path
@@ -18,10 +18,13 @@ INT64_LIMIT = 2**63
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Run:
-    """A start of the daemon."""
+    """A start of the daemon.
+
+    boot_time is the time of the boot by the clock at this start. It changes when the clock is corrected."""
 
     ts: int
     boot_id: str
+    boot_time: int
     controller: str
 
 
@@ -39,6 +42,10 @@ class Writer:
             (kind, key): (entity_id, name)
             for entity_id, kind, key, name in self.db.execute("SELECT entity_id, kind, key, name FROM entities")
         }
+        self.named: dict[str, set[str]] = {}
+        for (kind, key), (_, name) in self.entities.items():
+            if name is not None:
+                self.named.setdefault(kind, set()).add(key)
 
     def begin(self) -> None:
         if not self.db.in_transaction:
@@ -80,6 +87,7 @@ class Writer:
             (self.store_entity(collector.name, key, sample.name), key, self.storable(collector, key, sample.values))
             for key, sample in samples.items()
         )
+        self.clear_names(collector.name, samples.keys())
         no_peaks = (None,) * len(collector.peaks)
         for table in collector_tables(collector):
             if ts % table.interval:
@@ -138,14 +146,24 @@ class Writer:
         self.entities[kind, key] = entity_id, name
         return entity_id
 
+    def clear_names(self, kind: str, present: Set[str]) -> None:
+        """Remove the names of entities that are not in the system, because another entity can get the same name."""
+        for key in self.named.setdefault(kind, set()) - present:
+            entity_id = self.entities[kind, key][0]
+            self.db.execute("UPDATE entities SET name = NULL WHERE entity_id = ?", (entity_id,))
+            self.entities[kind, key] = entity_id, None
+        self.named[kind] = set(present)
+
     def entity_id(self, kind: str, key: str) -> int | None:
         """Return the entity_id for a key, or None for an entity that has no rows yet."""
         known = self.entities.get((kind, key))
         return None if known is None else known[0]
 
-    def add_reset(self, ts: int, entity_id: int = ALL_ENTITIES) -> None:
+    def add_reset(self, ts: int, entity_id: int = ALL_ENTITIES) -> bool:
+        """Write a reset. Return False when it is already there."""
         self.begin()
-        self.db.execute("INSERT OR IGNORE INTO resets (ts, entity_id) VALUES (?, ?)", (ts, entity_id))
+        cursor = self.db.execute("INSERT OR IGNORE INTO resets (ts, entity_id) VALUES (?, ?)", (ts, entity_id))
+        return cursor.rowcount == 1
 
     def remove_reset(self, ts: int, entity_id: int = ALL_ENTITIES) -> None:
         self.begin()
@@ -154,13 +172,32 @@ class Writer:
     def add_run(self, run: Run) -> None:
         self.begin()
         self.db.execute(
-            "INSERT INTO runs (ts, boot_id, controller) VALUES (?, ?, ?)", (run.ts, run.boot_id, run.controller)
+            "INSERT INTO runs (ts, boot_id, boot_time, controller) VALUES (?, ?, ?, ?)",
+            (run.ts, run.boot_id, run.boot_time, run.controller),
         )
 
     def last_run(self) -> Run | None:
         """Return the last start of the daemon. Its time is not always the highest, because a clock can be wrong."""
-        row = self.db.execute("SELECT ts, boot_id, controller FROM runs ORDER BY id DESC LIMIT 1").fetchone()
-        return None if row is None else Run(ts=row[0], boot_id=row[1], controller=row[2])
+        row = self.db.execute("SELECT ts, boot_id, boot_time, controller FROM runs ORDER BY id DESC LIMIT 1").fetchone()
+        return None if row is None else Run(ts=row[0], boot_id=row[1], boot_time=row[2], controller=row[3])
+
+    def newest_rows(self, collector: CollectorSpec) -> dict[str, tuple[int | None, ...]]:
+        """Return the values of each entity at the newest time in the finest table."""
+        table = collector_tables(collector)[0]
+        rows = self.db.execute(
+            f"SELECT key, {', '.join(table.fields)} FROM {table.name} JOIN entities USING (entity_id) "
+            f"WHERE ts = (SELECT MAX(ts) FROM {table.name})"
+        )
+        return {row[0]: row[1:] for row in rows}
+
+    def newest_time(self) -> int | None:
+        """Return the newest time in the 5 second tables."""
+        times = [
+            self.db.execute(f"SELECT MAX(ts) FROM {collector_tables(collector)[0].name}").fetchone()[0]
+            for collector in self.collectors
+            if collector.interval == 5
+        ]
+        return max((ts for ts in times if ts is not None), default=None)
 
     def delete_tick(self, ts: int) -> None:
         """Delete the rows at one tick. After the clock steps back, these are rows from before the step."""
