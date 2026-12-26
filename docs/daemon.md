@@ -71,6 +71,17 @@ than the one of the user would delete history.
   waits for the start.
 - `SIGTERM` ends the wait for the next tick. The daemon then commits and closes the database.
 
+## Service
+
+The Debian package installs `truenas_metrics.service` and does not enable it. Middleware starts it, because it must run
+only on the active controller of a system with HA.
+
+- The service runs as root, because the key of a disk without a serial needs a read of the disk.
+- `PrivateDevices` would hide the disks, and `PrivateNetwork` would hide the network interfaces, so do not set them.
+- `TimeoutStopSec` is short, because a failover waits for the stop.
+- There is no watchdog. When a pool hangs, a process that waits for it cannot be killed, and each restart would add one
+  more.
+
 ## Failures
 
 | Failure | Behavior |
