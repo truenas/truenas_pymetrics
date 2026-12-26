@@ -89,6 +89,9 @@ A query has a start, an end and a maximum number of points.
    disk.
 4. Look up the rows of each point with the primary key. A scan of the range would read the rows of all entities.
 
+SQLite returns all rows of a statement as one JSON text. Python gives up the GIL for each row that it gets from SQLite.
+While another thread of the process is busy, it then waits up to 5 ms for each row, and a large query takes minutes.
+
 A query for a peak uses only the `_5m` or the `_1h` table and reads each row of the range, because a step must not skip
 a peak. Each point has the highest peak since the point before it.
 

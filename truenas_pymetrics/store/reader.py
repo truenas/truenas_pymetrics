@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 from truenas_pymetrics.collectors.spec import CollectorSpec
 from truenas_pymetrics.store.plan import Grid, choose_table
-from truenas_pymetrics.store.schema import ALL_ENTITIES, Table, collector_tables, table_columns
+from truenas_pymetrics.store.schema import ALL_ENTITIES, Table, collector_tables
 
 __all__ = (
     "LOCK_WAIT",
@@ -115,15 +115,25 @@ class Reader:
             self.check()
         return [] if self.db is None else self.db.execute(sql, args).fetchall()
 
+    def rows(self, width: int, sql: str, args: Sequence[object] | dict[str, object] = ()) -> list[list[Any]]:
+        """Return the rows of a statement that can have many of them. Their order is not defined.
+
+        Python gives up the GIL for each row that it gets from SQLite. While another thread is busy, it then waits up to
+        5 ms for each row. All rows in one JSON text are one row for Python."""
+        names = ", ".join(f"c{number}" for number in range(width))
+        found = self.select(
+            f"WITH found({names}) AS ({sql}) SELECT json_group_array(json_array({names})) FROM found", args
+        )
+        return json.loads(found[0][0]) if found else []
+
     def columns(self, table: str) -> frozenset[str]:
-        if self.check is not None:
-            self.check()
-        return frozenset() if self.db is None else table_columns(self.db, table)
+        """Return the names of the columns of a table. A missing table has none."""
+        return frozenset(name for (name,) in self.rows(1, "SELECT name FROM pragma_table_info(?)", (table,)))
 
     def stored_entities(self, kind: str) -> dict[str, tuple[int, str | None]]:
         if not self.columns("entities"):
             return {}
-        rows = self.select("SELECT key, entity_id, name FROM entities WHERE kind = ?", (kind,))
+        rows = self.rows(3, "SELECT key, entity_id, name FROM entities WHERE kind = ?", (kind,))
         return {key: (entity_id, name) for key, entity_id, name in rows}
 
     def entities(self, kind: str) -> list[Entity]:
@@ -217,7 +227,7 @@ class Reader:
 
     def read_rows(
         self, table: Table, grid: Grid, fields: list[str], peaks: list[str], ids: list[int] | None
-    ) -> list[tuple[Any, ...]]:
+    ) -> list[list[Any]]:
         """Look up the rows of each wanted time with the primary key.
 
         A scan of the range would read the rows of all entities. CROSS JOIN makes SQLite begin with the times."""
@@ -226,8 +236,10 @@ class Reader:
         if ids is not None:
             filter_ids = "AND s.entity_id IN (SELECT value FROM json_each(:ids))"
             args["ids"] = json.dumps(ids)
+        width = len(fields) + 2
         if not peaks:
-            return self.select(
+            return self.rows(
+                width,
                 "WITH RECURSIVE wanted(ts) AS "
                 "(SELECT :first UNION ALL SELECT ts + :step FROM wanted WHERE ts + :step <= :last) "
                 f"SELECT s.ts, s.entity_id, {', '.join('s.' + field for field in fields)} "
@@ -241,7 +253,8 @@ class Reader:
             f"MAX(s.{field})" if field in peaks else f"MAX(CASE WHEN s.ts % :step = 0 THEN s.{field} END)"
             for field in fields
         )
-        return self.select(
+        return self.rows(
+            width,
             "WITH RECURSIVE wanted(ts) AS (SELECT :first - :step + :interval "
             "UNION ALL SELECT ts + :interval FROM wanted WHERE ts + :interval <= :last) "
             f"SELECT {point} AS point, s.entity_id, {values} "
@@ -253,8 +266,8 @@ class Reader:
         """Return the times of the resets for each entity_id. A reset at the first point is before all rates."""
         found: dict[int, set[int]] = {}
         if self.columns("resets"):
-            for ts, entity_id in self.select(
-                "SELECT ts, entity_id FROM resets WHERE ts > ? AND ts <= ?", (grid.start, grid.end)
+            for ts, entity_id in self.rows(
+                2, "SELECT ts, entity_id FROM resets WHERE ts > ? AND ts <= ?", (grid.start, grid.end)
             ):
                 found.setdefault(entity_id, set()).add(ts)
         return found
@@ -263,7 +276,7 @@ class Reader:
         """Return the times when the controller changed from A to B or back. An empty name is a system without HA."""
         if not self.columns("runs"):
             return []
-        runs = self.select("SELECT ts, controller FROM runs ORDER BY id")
+        runs = [(ts, controller) for _, ts, controller in sorted(self.rows(3, "SELECT id, ts, controller FROM runs"))]
         return [
             ts
             for (_, before), (ts, after) in zip(runs, runs[1:])
