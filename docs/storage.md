@@ -26,7 +26,7 @@ A collector has up to three tables with the same counters. Its interval decides 
 | Table | Contents |
 |-------|----------|
 | `entities` | The collector, the key and the name of each entity. Rows are never deleted, because old samples need them. |
-| `runs` | The time, the boot ID and the controller of each start of the daemon. The last run is the one with the highest `id` and not the highest `ts`, because the clock can be wrong. |
+| `runs` | The time, the boot ID, the time of the boot and the controller of each start of the daemon. The last run is the one with the highest `id` and not the highest `ts`, because the clock can be wrong. |
 | `resets` | The times when the totals of an entity started again. An `entity_id` of 0 means all entities. |
 
 The key of an entity identifies its history. The name is only a label, and it can be old. A disk that is `sda` before a
@@ -84,8 +84,9 @@ A query has a start, an end and a maximum number of points.
    most 1 hour after the earliest of these. This also works for a new system, for a system that was off for a long time
    and after a limit was raised.
 2. Use the smallest step that is a multiple of the interval of the table and gives at most the maximum number of points.
-3. When the step is at least the interval of a coarser table that also has the start, use that table and round the step up
-   to a multiple of its interval. The rows of these times are the same, but they are much closer together on the disk.
+3. When the step is at least the interval of a coarser table that also has the start, use that table and round the step
+   up to a multiple of its interval. The rows of these times are the same, but they are much closer together on the
+   disk.
 4. Look up the rows of each point with the primary key. A scan of the range would read the rows of all entities.
 
 A query for a peak uses only the `_5m` or the `_1h` table and reads each row of the range, because a step must not skip
@@ -117,21 +118,22 @@ These measurements have 1,200 simulated disks with 11 counters. The writes inclu
 | 64K / 64K | 8.0 GB | 11.4 GB |
 | 16K / 128K | 7.2 GB | 10.9 GB |
 
-Pages of 16K in records of 128K write the least. The dataset must set `recordsize=128K`. Otherwise it can inherit 1M from
-the pool, and each point of a query then reads 8 times more data.
+Pages of 16K in records of 128K write the least. The dataset must set `recordsize=128K`. Otherwise it can inherit 1M
+from the pool, and each point of a query then reads 8 times more data.
 
 ## Read times
 
-These are the times for a graph of one disk on a system with 1,200 disks, when no data is in memory. The pools are raidz1.
+These are the times for a graph of one disk on a system with 1,200 disks, when no data is in memory. The pools are
+raidz1.
 
 | Graph | Table | HDD | NVMe |
 |-------|-------|-----|------|
 | 24 hours with 2,880 points | `_5s` | 9.4 s | 2.8 s |
 | 7 days with 673 points | `_5m` | 1.2 s | 0.5 s |
 
-The rows of one tick are together in the file, because each tick is then one write in one place. A graph of one disk needs
-one row from each of many ticks. With 1,200 disks, the ticks are so far apart that a hard disk must seek for each point.
-Rows in the order of the disks would make such a graph fast, but each commit would then write to 1,200 places.
+The rows of one tick are together in the file, because each tick is then one write in one place. A graph of one disk
+needs one row from each of many ticks. With 1,200 disks, the ticks are so far apart that a hard disk must seek for each
+point. Rows in the order of the disks would make such a graph fast, but each commit would then write to 1,200 places.
 
 Most graphs are faster than this. New rows stay in the ARC, and the first graph then needs 0.6 s on the HDD system. More
 connections at the same time do not help much, because all disks of a raidz group seek together.
