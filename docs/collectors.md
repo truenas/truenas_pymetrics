@@ -49,6 +49,8 @@ different on each controller. The key is the first of these that a disk has:
   when a total goes down. The last case is a swap that uses the same name again.
 - The UUID needs a read of the disk, which can hang. Each such read has its own thread, and the disk has no row until
   the answer is there.
+- The first read waits up to 1 second for the UUIDs and reads the counts after that. The time of a read is its end, so
+  counts from before the wait would make the next rate too high.
 - After a change, the counts can be from the old disk and the key from the new one, so this disk has no row for one
   tick.
 

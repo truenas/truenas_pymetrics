@@ -55,14 +55,17 @@ class DiskCollector:
             self.file.close()
             self.file = None
 
-    def read(self) -> dict[str, Sample]:
+    def read_counts(self) -> dict[str, tuple[int, ...]]:
         assert self.file is not None
         self.file.seek(0)
         rows = {}
         for line in self.file.read().decode().splitlines():
             parts = line.split()
             rows[parts[2]] = tuple(int(number) for number in parts[3 : 3 + len(FIELDS)])
+        return rows
 
+    def read(self) -> dict[str, Sample]:
+        rows = self.read_counts()
         before = self.disks.current()
         first = self.devices is None
         changed = rows.keys() != self.devices
@@ -72,6 +75,8 @@ class DiskCollector:
             self.disks.refresh()
             if first:
                 self.disks.wait(KEY_WAIT)
+                # The time of a read is its end. With the counts from before the wait, the next rate is too high.
+                rows = self.read_counts()
             self.refresh_at = now + SECOND_REFRESH if changed else None
         self.devices = frozenset(rows)
         self.counts = rows

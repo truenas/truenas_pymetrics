@@ -118,6 +118,18 @@ def test_a_swap_with_the_same_name_drops_one_row(tmp_path: Path, clock: list[flo
     assert bench.read({"sda": 4, "sdb": 7}) == {"NEW": ("sda", 4), "B": ("sdb", 7)}
 
 
+def test_the_first_counts_are_from_after_the_wait_for_the_keys(tmp_path: Path) -> None:
+    bench = Bench(tmp_path, {"sda": "A"})
+
+    class SlowKeys(FakeKeys):
+        def wait(self, seconds: float) -> None:
+            bench.path.write_text(bench.path.read_text().replace("100", "200"))
+
+    bench.collector.disks = SlowKeys(bench.system)
+    assert bench.read({"sda": 100}) == {"A": ("sda", 200)}
+    assert bench.read({"sda": 300}) == {"A": ("sda", 300)}
+
+
 def test_1200_disks(tmp_path: Path, clock: list[float]) -> None:
     names = [f"sd{number}" for number in range(1200)]
     bench = Bench(tmp_path, {name: name.upper() for name in names})
