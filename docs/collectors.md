@@ -1,7 +1,10 @@
 # Collectors
 
-A collector reads one kernel source and returns the values exactly as the kernel gives them. It does not know about the
+A collector reads one kernel source and returns its values. It calculates no rates, and it does not know about the
 database or the daemon.
+
+Each size is in bytes. The kernel counts some sizes in sectors of 512 bytes or in KiB, and the collector multiplies
+these, which loses nothing. A client then needs no rule for each collector.
 
 ## Contract
 
@@ -15,6 +18,7 @@ The module of a collector has a `CollectorSpec` with:
 - the reset fields. A lower value in one of them means that the kernel started the totals again.
 - the source fields. A change between null and a value in one of them means that the totals now come from another
   counter, which is also a reset.
+- `exported_as`, which tells if an exporter uses the key or the name of an entity
 - where it runs, which is `main`, `thread` or `early`. A read in the main thread must not block. The other two have
   their own thread, and an early read starts 1 minute before its row is due. See `daemon.md`.
 - a class with `open()`, `read()` and `close()`
@@ -92,7 +96,7 @@ because `iowait` can go down.
 The source is `/proc/meminfo`. The only entity has the key `memory`, and all fields are gauges.
 
 - The names of the fields are the ones of the kernel in lower case, for example `mem_available` for `MemAvailable`.
-- The kernel writes `kB` for units of 1,024 bytes, so the unit is `KiB`.
+- The kernel writes `kB` for units of 1,024 bytes. The counts of huge pages have no unit and stay counts.
 - `mem_available` does not include the ARC, although ZFS can free most of it. The kernel does not know about this.
 
 ## System
@@ -123,7 +127,8 @@ The source is `/proc/spl/kstat/zfs/arcstats`, which `truenas_pylibzfs` reads. Th
 The values are `used` and `available` of the root dataset of each pool, as `zfs list` shows them. The size of the pool
 is not the same, because it includes the parity and the space that ZFS keeps for itself.
 
-- The key is the GUID of the pool, because a pool can get another name when it is imported.
+- The key is the GUID of the pool, because a pool can get another name when it is imported. Exporters use the name,
+  because a user cannot know the GUID.
 - ZFS gives no values for a pool whose I/O is suspended. They are null then, and the pool keeps its name.
 - The read can wait for the disks of a pool, so it starts early. While it hangs, no pool has a new row.
 
@@ -170,7 +175,7 @@ container on ZFS, so these were compared with programs that do a known amount of
   moment. Data in the ARC belongs to no container.
 - `threads` comes from `pids.current`, which counts threads and not processes. It includes `libvirt_lxc`, the process of
   the host that starts the container.
-- `disk_rbytes` and `disk_rios` come from `io.stat`. They count each read from a disk that is not in the ARC, also for a
+- `disk_rd_bytes` and `disk_rd_ios` come from `io.stat`. They count each read from a disk that is not in the ARC, also for a
   folder of the host in the container.
 - `io.stat` also has fields for writes, but these are always 0. ZFS writes in its own threads, and the kernel does not
   know for whom. They are not stored, because a wrong 0 is worse than no value.

@@ -8,7 +8,7 @@ from truenas_pymetrics.collectors.spec import CollectorSpec, Field, Options, Sam
 __all__ = ("MEMINFO", "MEMORY", "MemoryCollector", "gauge")
 
 
-def gauge(name: str, description: str, unit: str = "KiB") -> Field:
+def gauge(name: str, description: str, unit: str = "B") -> Field:
     return Field(name=name, kind="gauge", unit=unit, description=description)
 
 
@@ -88,7 +88,9 @@ class MemoryCollector:
         for line in self.path.read_text().splitlines():
             name, _, value = line.partition(":")
             if name in MEMINFO:
-                numbers[name] = int(value.split()[0])
+                number, *unit = value.split()
+                # The kernel writes kB for 1,024 bytes, and counts of pages have no unit
+                numbers[name] = int(number) * (1024 if unit else 1)
         return {"memory": Sample(name="memory", values=tuple(numbers.get(name) for name in MEMINFO))}
 
 

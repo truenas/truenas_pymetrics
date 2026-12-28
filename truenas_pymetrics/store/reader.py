@@ -139,15 +139,15 @@ class Reader:
         """Return the names of the columns of a table. A missing table has none."""
         return frozenset(name for (name,) in self.rows(1, "SELECT name FROM pragma_table_info(?)", (table,)))
 
-    def stored_entities(self, kind: str) -> dict[str, tuple[int, str | None]]:
+    def stored_entities(self, collector: str) -> dict[str, tuple[int, str | None]]:
         if not self.columns("entities"):
             return {}
-        rows = self.rows(3, "SELECT key, entity_id, name FROM entities WHERE kind = ?", (kind,))
+        rows = self.rows(3, "SELECT key, entity_id, name FROM entities WHERE collector = ?", (collector,))
         return {key: (entity_id, name) for key, entity_id, name in rows}
 
-    def entities(self, kind: str) -> list[Entity]:
+    def entities(self, collector: str) -> list[Entity]:
         """Return all entities of a collector in natural order, also the ones that are gone."""
-        stored = self.stored_entities(kind)
+        stored = self.stored_entities(collector)
         return [Entity(key=key, name=stored[key][1]) for key in sorted(stored, key=natural_key)]
 
     def query(

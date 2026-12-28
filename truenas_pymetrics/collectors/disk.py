@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import partial
 from io import BufferedReader
 from pathlib import Path
 import time
@@ -7,29 +8,42 @@ import time
 from truenas_pymetrics.collectors.spec import CollectorSpec, Field, Options, Peak, Sample
 from truenas_pymetrics.rates import field_rate
 
-__all__ = ("DISK", "FIELDS", "KEY_WAIT", "RESET_FIELDS", "RESET_INDEXES", "SECOND_REFRESH", "DiskCollector")
+__all__ = (
+    "DISK",
+    "FIELDS",
+    "KEY_WAIT",
+    "RESET_FIELDS",
+    "RESET_INDEXES",
+    "SECOND_REFRESH",
+    "SECTOR",
+    "SIZES",
+    "DiskCollector",
+)
 
 FIELDS = (
     Field(name="rd_ios", kind="total", unit="requests", description="Reads that ended"),
     Field(name="rd_merges", kind="total", unit="requests", description="Reads that were merged into others"),
-    Field(name="rd_sectors", kind="total", unit="512 B", description="Data read"),
+    Field(name="rd_bytes", kind="total", unit="B", description="Data read"),
     Field(name="rd_ms", kind="total", unit="ms", description="Time of all reads", bits32=True),
     Field(name="wr_ios", kind="total", unit="requests", description="Writes that ended"),
     Field(name="wr_merges", kind="total", unit="requests", description="Writes that were merged into others"),
-    Field(name="wr_sectors", kind="total", unit="512 B", description="Data written"),
+    Field(name="wr_bytes", kind="total", unit="B", description="Data written"),
     Field(name="wr_ms", kind="total", unit="ms", description="Time of all writes", bits32=True),
     Field(name="in_flight", kind="gauge", unit="requests", description="Requests that run now"),
     Field(name="busy_ms", kind="total", unit="ms", description="Time with at least one request", bits32=True),
     Field(name="weighted_ms", kind="total", unit="ms", description="Time of all requests", bits32=True),
     Field(name="dc_ios", kind="total", unit="requests", description="Discards that ended"),
     Field(name="dc_merges", kind="total", unit="requests", description="Discards that were merged into others"),
-    Field(name="dc_sectors", kind="total", unit="512 B", description="Data discarded"),
+    Field(name="dc_bytes", kind="total", unit="B", description="Data discarded"),
     Field(name="dc_ms", kind="total", unit="ms", description="Time of all discards", bits32=True),
     Field(name="fl_ios", kind="total", unit="requests", description="Flushes that ended"),
     Field(name="fl_ms", kind="total", unit="ms", description="Time of all flushes", bits32=True),
 )
 RESET_FIELDS = tuple(field.name for field in FIELDS if field.kind == "total" and not field.bits32)
 RESET_INDEXES = tuple(index for index, field in enumerate(FIELDS) if field.name in RESET_FIELDS)
+SIZES = tuple(index for index, field in enumerate(FIELDS) if field.unit == "B")
+# The kernel counts sizes in sectors of 512 bytes, also for a disk with larger ones
+SECTOR = 512
 
 # How long the first read waits for the keys of disks without a unique serial
 KEY_WAIT = 1.0
@@ -60,7 +74,11 @@ class DiskCollector:
         rows = {}
         for line in self.file.read().decode().splitlines():
             parts = line.split()
-            rows[parts[2]] = tuple(int(number) for number in parts[3 : 3 + len(FIELDS)])
+            numbers = [int(number) for number in parts[3 : 3 + len(FIELDS)]]
+            for index in SIZES:
+                if index < len(numbers):
+                    numbers[index] *= SECTOR
+            rows[parts[2]] = tuple(numbers)
         return rows
 
     def read(self) -> dict[str, Sample]:
@@ -103,9 +121,9 @@ DISK = CollectorSpec(
     fields=FIELDS,
     create=DiskCollector,
     peaks=(
-        Peak(name="rd_peak", unit="B/s", description="Highest read rate", rate=field_rate(2, 512)),
-        Peak(name="wr_peak", unit="B/s", description="Highest write rate", rate=field_rate(6, 512)),
-        Peak(name="busy_peak", unit="ms/s", description="Highest busy time", rate=field_rate(9)),
+        Peak(name="rd_peak", unit="B/s", description="Highest read rate", rate=partial(field_rate, 2)),
+        Peak(name="wr_peak", unit="B/s", description="Highest write rate", rate=partial(field_rate, 6)),
+        Peak(name="busy_peak", unit="ms/s", description="Highest busy time", rate=partial(field_rate, 9)),
     ),
     reset_fields=RESET_FIELDS,
 )

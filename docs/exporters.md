@@ -47,7 +47,8 @@ To add an exporter, write the module and add its `ExporterSpec` to `EXPORTERS` i
 The exporter uses the plaintext protocol over TCP. The path of a value is
 `<prefix>.<namespace>.<collector>.<entity>.<field>`, for example `truenas.nas1.net.eno1.rx_bytes`.
 
-- The entity is the key and not the name, because `sda` can be another disk after a reboot.
+- The entity is the key and not the name, because `sda` can be another disk after a reboot. Only a pool has its name
+  there, because its key is a GUID that no user knows.
 - Each character of a part that is not a letter, a digit, `-` or `_` is replaced with `_`. A dot separates the parts,
   and the prefix and the namespace can have more than one part.
 - A null value is not sent, because the protocol has no form for it.
@@ -65,7 +66,7 @@ Graphite calculates the rates from the totals:
 
 | Value | Expression |
 |-------|------------|
-| Reads of a disk in KiB/s | `scale(perSecond(truenas.nas1.disk.<key>.rd_sectors), 0.5)` |
+| Reads of a disk in MB/s | `scale(perSecond(truenas.nas1.disk.<key>.rd_bytes), 0.000001)` |
 | Received traffic in bit/s | `scale(perSecond(truenas.nas1.net.eno1.rx_bytes), 8)` |
 | CPU use in percent | `asPercent(sumSeries(perSecond(truenas.nas1.cpu.cpu.{user,nice,system,irq,softirq,steal})), sumSeries(perSecond(truenas.nas1.cpu.cpu.{user,nice,system,irq,softirq,steal,idle,iowait})))` |
 

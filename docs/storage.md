@@ -34,9 +34,11 @@ reboot can be `sdc` after it, so never use the name to find a disk.
 
 ## Changes to the schema
 
-Tables and columns are only added and never removed or renamed. The writer adds what is missing when it opens the
-database. Each `INSERT` names its columns, so an older version can still write to the database after a rollback. A
-reader treats a missing file, table or column as no data.
+From 28.0.0-BETA.1 on, tables and columns are only added and never removed or renamed. Before that, change them when
+another shape is better, and delete the database of a test system by hand.
+
+The writer adds what is missing when it opens the database. Each `INSERT` names its columns, so an older version can
+still write to the database after a rollback. A reader treats a missing file, table or column as no data.
 
 ## Peaks
 

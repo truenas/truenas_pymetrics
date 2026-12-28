@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import fields
+from functools import partial
 import time
 
 from truenas_pynetif.address import LinkInfo, LinkStats, get_links, netlink_route
@@ -212,8 +213,8 @@ NET = CollectorSpec(
     fields=FIELDS,
     create=NetCollector,
     peaks=(
-        Peak(name="rx_peak", unit="B/s", description="Highest receive rate, with RDMA", rate=field_rate(2)),
-        Peak(name="tx_peak", unit="B/s", description="Highest send rate, with RDMA", rate=field_rate(3)),
+        Peak(name="rx_peak", unit="B/s", description="Highest receive rate, with RDMA", rate=partial(field_rate, 2)),
+        Peak(name="tx_peak", unit="B/s", description="Highest send rate, with RDMA", rate=partial(field_rate, 3)),
     ),
     reset_fields=TRAFFIC + STACK_FIELDS,
     source_fields=("stack_rx_bytes",),

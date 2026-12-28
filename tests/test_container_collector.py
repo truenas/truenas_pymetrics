@@ -91,12 +91,12 @@ def test_the_values_are_the_ones_of_the_kernel(system: System, collector: Contai
         "memory_file": 23257088,
         "memory_shmem": 81920,
         "threads": 12,
-        "disk_rbytes": 4090761216,
-        "disk_rios": 62421,
-        "dataset_nread": 3671149503,
-        "dataset_reads": 59769,
-        "dataset_nwritten": 707812519,
-        "dataset_writes": 19763,
+        "disk_rd_bytes": 4090761216,
+        "disk_rd_ios": 62421,
+        "dataset_rd_bytes": 3671149503,
+        "dataset_rd_ios": 59769,
+        "dataset_wr_bytes": 707812519,
+        "dataset_wr_ios": 19763,
         "cpu_pressure_some": 5382,
         "cpu_pressure_full": 5373,
         "memory_pressure_some": 0,
@@ -130,18 +130,18 @@ def test_a_container_that_starts_has_the_root_directory_of_the_host(
 ) -> None:
     system.start(mounts=HOST_MOUNTS)
     values = read(collector)
-    assert (values["threads"], values["dataset_nread"], values["dataset_nwritten"]) == (12, None, None)
+    assert (values["threads"], values["dataset_rd_bytes"], values["dataset_wr_bytes"]) == (12, None, None)
     assert system.lookups == []
     system.start()
-    assert read(collector)["dataset_nwritten"] == 707812519
+    assert read(collector)["dataset_wr_bytes"] == 707812519
 
 
 def test_a_dataset_that_zfs_does_not_find(system: System, collector: ContainerCollector) -> None:
     system.start()
     system.error = ZFSException("dataset does not exist")
-    assert read(collector)["dataset_reads"] is None
+    assert read(collector)["dataset_rd_ios"] is None
     system.error = None
-    assert read(collector)["dataset_reads"] == 59769
+    assert read(collector)["dataset_rd_ios"] == 59769
 
 
 def test_a_container_that_stops_during_the_read(system: System, collector: ContainerCollector) -> None:
@@ -163,7 +163,7 @@ def test_files_that_the_kernel_does_not_have(system: System, collector: Containe
 def test_a_container_that_has_not_read_from_a_disk(system: System, collector: ContainerCollector) -> None:
     (system.start() / "io.stat").write_text("")
     values = read(collector)
-    assert (values["disk_rbytes"], values["disk_rios"]) == (0, 0)
+    assert (values["disk_rd_bytes"], values["disk_rd_ios"]) == (0, 0)
 
 
 def test_a_container_that_starts_again(system: System, collector: ContainerCollector) -> None:

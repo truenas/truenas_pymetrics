@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 import socket
 import sys
 import threading
@@ -68,6 +69,12 @@ def test_the_format(server: Server) -> None:
             f"truenas.nas1.disktemp.c.queue -3 {T0}\n"
         ).encode()
     ]
+
+
+def test_a_collector_can_send_the_names_of_its_entities() -> None:
+    pools = replace(TEMPERATURE, exported_as="name")
+    rows = Rows(ts=T0, collector=pools, samples={"1234": replace(sample(5), name="my tank")})
+    assert exporter(1).format([rows]) == f"truenas.nas1.disktemp.my_tank.queue 5 {T0}\n".encode()
 
 
 @pytest.mark.parametrize(

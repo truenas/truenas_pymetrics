@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 
 __all__ = ("busy_share", "field_rate", "rate")
 
@@ -16,16 +16,10 @@ def rate(value1: int | None, value2: int | None, ts1: float, ts2: float, resets:
     return (value2 - value1) / (ts2 - ts1)
 
 
-def field_rate(
-    index: int, scale: int = 1
-) -> Callable[[tuple[int | None, ...], tuple[int | None, ...], float], int | None]:
-    """Return a function for a peak that gives the rate of one field, multiplied by scale."""
-
-    def peak(old: tuple[int | None, ...], new: tuple[int | None, ...], seconds: float) -> int | None:
-        result = rate(old[index], new[index], 0, seconds)
-        return None if result is None else round(result * scale)
-
-    return peak
+def field_rate(index: int, old: tuple[int | None, ...], new: tuple[int | None, ...], seconds: float) -> int | None:
+    """Return the rate of the field with this index between two reads. A peak gets it as a partial with the index."""
+    result = rate(old[index], new[index], 0, seconds)
+    return None if result is None else round(result)
 
 
 def busy_share(old: tuple[int | None, ...], new: tuple[int | None, ...], seconds: float = 0) -> int | None:

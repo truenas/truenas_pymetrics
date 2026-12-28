@@ -59,16 +59,19 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     return now
 
 
-def test_the_values_are_the_ones_of_the_kernel(tmp_path: Path) -> None:
+def test_sectors_become_bytes_and_the_rest_is_from_the_kernel(tmp_path: Path) -> None:
     path = tmp_path / "diskstats"
     path.write_text(REAL)
     collector = DiskCollector(Options(disks=FakeKeys({"sda": "A", "sdj": "J"})), path)
     collector.open()
     expected = {
-        "A": Sample(name="sda", values=(83, 0, 10264, 30, 0, 0, 0, 0, 2, 32, 30, 5, 6, 7, 8, 0, 0)),
+        "A": Sample(name="sda", values=(83, 0, 10264 * 512, 30, 0, 0, 0, 0, 2, 32, 30, 5, 6, 7 * 512, 8, 0, 0)),
         "J": Sample(
             name="sdj",
-            values=(152079, 14, 7944099, 195832, 10708, 49, 927048, 9907, 0, 44584, 208918, 0, 0, 0, 0, 1468, 3177),
+            values=(
+                *(152079, 14, 7944099 * 512, 195832, 10708, 49, 927048 * 512, 9907, 0, 44584, 208918),
+                *(0, 0, 0, 0, 1468, 3177),
+            ),
         ),
     }
     assert collector.read() == expected
@@ -84,7 +87,7 @@ def test_an_older_kernel_has_fewer_fields(tmp_path: Path) -> None:
     path.write_text("8 0 sda 1 2 3 4 5 6 7 8 9 10 11\n")
     collector = DiskCollector(Options(disks=FakeKeys({"sda": "A"})), path)
     collector.open()
-    assert collector.read()["A"].values == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, None, None, None, None, None, None)
+    assert collector.read()["A"].values == (1, 2, 3 * 512, 4, 5, 6, 7 * 512, 8, 9, 10, 11, *[None] * 6)
     collector.close()
 
 

@@ -75,12 +75,13 @@ def read(path: Path, text: str) -> dict[str, int | None]:
     return dict(zip((field.name for field in MEMORY.fields), samples["memory"].values, strict=True))
 
 
-def test_the_values_are_the_ones_of_the_kernel(tmp_path: Path) -> None:
+def test_sizes_are_in_bytes_and_huge_pages_are_counts(tmp_path: Path) -> None:
     values = read(tmp_path / "meminfo", REAL)
-    assert list(values.values()) == [int(line.split()[1]) for line in REAL.splitlines()]
-    assert values["mem_total"] == 263902696
-    assert values["active_anon"] == 663752
-    assert values["direct_map_1g"] == 257949696
+    numbers = [int(line.split()[1]) * (1024 if line.endswith("kB") else 1) for line in REAL.splitlines()]
+    assert list(values.values()) == numbers
+    assert values["mem_total"] == 263902696 * 1024
+    assert values["active_anon"] == 663752 * 1024
+    assert values["direct_map_1g"] == 257949696 * 1024
 
 
 def test_the_names_are_the_ones_of_the_kernel() -> None:

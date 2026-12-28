@@ -31,10 +31,10 @@ ALL_ENTITIES = 0
 SHARED_TABLES = (
     """CREATE TABLE IF NOT EXISTS entities (
         entity_id INTEGER PRIMARY KEY,
-        kind TEXT NOT NULL,
+        collector TEXT NOT NULL,
         key TEXT NOT NULL,
         name TEXT,
-        UNIQUE (kind, key)
+        UNIQUE (collector, key)
     )""",
     """CREATE TABLE IF NOT EXISTS runs (
         id INTEGER PRIMARY KEY,

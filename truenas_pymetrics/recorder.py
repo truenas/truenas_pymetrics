@@ -91,14 +91,14 @@ class Recorder:
         self.overlap_end = newest if newest is not None and ts <= newest else None
 
     def write(self, ts: int, reading: Reading) -> None:
-        kind = reading.collector.name
-        state = self.states[kind]
+        name = reading.collector.name
+        state = self.states[name]
         rows, resets = state.update(
-            ts, reading.time, reading.samples, lambda key: self.writer.entity_id(kind, key) is not None
+            ts, reading.time, reading.samples, lambda key: self.writer.entity_id(name, key) is not None
         )
         self.writer.write(reading.collector, ts, rows, state.current_peaks())
         for key in resets:
-            entity_id = self.writer.entity_id(kind, key)
+            entity_id = self.writer.entity_id(name, key)
             assert entity_id is not None
             self.add_reset(ts, entity_id)
 
