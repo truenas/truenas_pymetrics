@@ -7,10 +7,14 @@ from types import SimpleNamespace
 class ZFSProperty(enum.Enum):
     USED = enum.auto()
     AVAILABLE = enum.auto()
+    OBJSETID = enum.auto()
 
 
 class ZPOOLProperty(enum.Enum):
     GUID = enum.auto()
+
+
+class ZFSException(RuntimeError): ...
 
 
 def not_replaced() -> None:
