@@ -57,5 +57,5 @@ def test_the_rate_rule() -> None:
     assert rate(100, 350, 10, 10) is None
     assert rate(100, 350, 10, 15, [10, 16]) == 50
     assert rate(100, 350, 10, 15, [15]) is None
-    assert field_rate(1, 512)((0, 10), (0, 20), 5.12) == 1000
-    assert field_rate(1)((0, None), (0, 20), 5) is None
+    assert field_rate(1, (0, 10), (0, 20), 5) == 2
+    assert field_rate(1, (0, None), (0, 20), 5) is None

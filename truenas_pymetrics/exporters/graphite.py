@@ -78,7 +78,8 @@ class Graphite:
         for rows in batch:
             fields = [field.name for field in rows.collector.fields]
             for key, sample in rows.samples.items():
-                path = f"{self.path}{rows.collector.name}.{clean(key)}"
+                entity = sample.name if rows.collector.exported_as == "name" else key
+                path = f"{self.path}{rows.collector.name}.{clean(entity)}"
                 for field, value in zip(fields, sample.values, strict=True):
                     if value is not None:
                         lines.append(f"{path}.{field} {value} {rows.ts}\n")

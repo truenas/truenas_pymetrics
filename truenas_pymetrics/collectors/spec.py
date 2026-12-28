@@ -74,7 +74,9 @@ class CollectorSpec:
     a source field means that the totals now come from another counter, which is also a reset.
 
     A read in the main thread must not block. The other reads have their own thread. An early read can take up to 1
-    minute, because it starts that long before its row is due."""
+    minute, because it starts that long before its row is due.
+
+    exported_as tells if an exporter gives the key or the name of an entity to the other system."""
 
     name: str
     interval: Literal[5, 60, 300]
@@ -84,6 +86,7 @@ class CollectorSpec:
     reset_fields: tuple[str, ...] = ()
     source_fields: tuple[str, ...] = ()
     runs_in: Literal["main", "thread", "early"] = "main"
+    exported_as: Literal["key", "name"] = "key"
 
     def index(self, field: str) -> int:
         return next(number for number, known in enumerate(self.fields) if known.name == field)

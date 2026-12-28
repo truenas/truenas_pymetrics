@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 import threading
 from typing import Literal
@@ -72,7 +73,7 @@ class Machine:
                 interval=interval,
                 fields=FIELDS,
                 create=self.creator(name),
-                peaks=(Peak(name="peak", unit="", description="", rate=field_rate(0)),),
+                peaks=(Peak(name="peak", unit="", description="", rate=partial(field_rate, 0)),),
                 reset_fields=("total",),
             )
             for name, interval in INTERVALS

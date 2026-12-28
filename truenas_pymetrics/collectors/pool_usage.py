@@ -52,4 +52,12 @@ class PoolUsageCollector:
         return {guid: Sample(name=name, values=usage.get(name, (None, None))) for guid, name in names.items()}
 
 
-POOL_USAGE = CollectorSpec(name="pool_usage", interval=300, fields=FIELDS, create=PoolUsageCollector, runs_in="early")
+POOL_USAGE = CollectorSpec(
+    name="pool_usage",
+    interval=300,
+    fields=FIELDS,
+    create=PoolUsageCollector,
+    runs_in="early",
+    # A user cannot know the GUID, and the pools of a system always have different names
+    exported_as="name",
+)

@@ -11,8 +11,10 @@ Read `README.md` first. It gives the check commands and points to the documentat
 
 - Use only the Python standard library, `truenas_pydisk`, `truenas_pynetif` and
   `truenas_pylibzfs`.
-- Never remove or rename a table, a column or a metric name. Systems keep their
-  history for years, and other programs use the names.
+- From 28.0.0-BETA.1 on, never remove or rename a table, a column or a metric
+  name. Systems keep their history for years, and other programs use the names.
+- Before 28.0.0-BETA.1, fix a name or a shape that is not good. Do not write code
+  that keeps older development versions working.
 - Keep each file at 500 lines or less. If a file has too many lines, split the code.
 - Do not start the name of a module level variable, constant, function or method
   with an underscore.
@@ -30,6 +32,7 @@ Read `README.md` first. It gives the check commands and points to the documentat
   package `__init__.py`. This prevents import cycles between packages.
 - Do not put a docstring at the top of a module.
 - Use absolute imports, also in the same package.
+- Do not define a function inside another function. This does not apply to tests.
 - Use `from __future__ import annotations` in each file. Use `dict`, `list`, `set`
   and `X | None` in annotations.
 - Before you rename or remove a public name, search `middleware` for it.

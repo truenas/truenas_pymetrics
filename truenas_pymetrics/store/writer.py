@@ -39,13 +39,15 @@ class Writer:
         self.log = RepeatLog(logger)
         self.db = open_database(path, self.collectors)
         self.entities: dict[tuple[str, str], tuple[int, str | None]] = {
-            (kind, key): (entity_id, name)
-            for entity_id, kind, key, name in self.db.execute("SELECT entity_id, kind, key, name FROM entities")
+            (collector, key): (entity_id, name)
+            for entity_id, collector, key, name in self.db.execute(
+                "SELECT entity_id, collector, key, name FROM entities"
+            )
         }
         self.named: dict[str, set[str]] = {}
-        for (kind, key), (_, name) in self.entities.items():
+        for (collector, key), (_, name) in self.entities.items():
             if name is not None:
-                self.named.setdefault(kind, set()).add(key)
+                self.named.setdefault(collector, set()).add(key)
 
     def begin(self) -> None:
         if not self.db.in_transaction:
@@ -131,11 +133,13 @@ class Writer:
             result.append(value)
         return tuple(result)
 
-    def store_entity(self, kind: str, key: str, name: str) -> int:
+    def store_entity(self, collector: str, key: str, name: str) -> int:
         """Return the entity_id for a key. Create the entity or update its name when this is needed."""
-        known = self.entities.get((kind, key))
+        known = self.entities.get((collector, key))
         if known is None:
-            cursor = self.db.execute("INSERT INTO entities (kind, key, name) VALUES (?, ?, ?)", (kind, key, name))
+            cursor = self.db.execute(
+                "INSERT INTO entities (collector, key, name) VALUES (?, ?, ?)", (collector, key, name)
+            )
             entity_id = cursor.lastrowid
             assert entity_id is not None
         elif known[1] == name:
@@ -143,20 +147,20 @@ class Writer:
         else:
             entity_id = known[0]
             self.db.execute("UPDATE entities SET name = ? WHERE entity_id = ?", (name, entity_id))
-        self.entities[kind, key] = entity_id, name
+        self.entities[collector, key] = entity_id, name
         return entity_id
 
-    def clear_names(self, kind: str, present: Set[str]) -> None:
+    def clear_names(self, collector: str, present: Set[str]) -> None:
         """Remove the names of entities that are not in the system, because another entity can get the same name."""
-        for key in self.named.setdefault(kind, set()) - present:
-            entity_id = self.entities[kind, key][0]
+        for key in self.named.setdefault(collector, set()) - present:
+            entity_id = self.entities[collector, key][0]
             self.db.execute("UPDATE entities SET name = NULL WHERE entity_id = ?", (entity_id,))
-            self.entities[kind, key] = entity_id, None
-        self.named[kind] = set(present)
+            self.entities[collector, key] = entity_id, None
+        self.named[collector] = set(present)
 
-    def entity_id(self, kind: str, key: str) -> int | None:
+    def entity_id(self, collector: str, key: str) -> int | None:
         """Return the entity_id for a key, or None for an entity that has no rows yet."""
-        known = self.entities.get((kind, key))
+        known = self.entities.get((collector, key))
         return None if known is None else known[0]
 
     def add_reset(self, ts: int, entity_id: int = ALL_ENTITIES) -> bool:
