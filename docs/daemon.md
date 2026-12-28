@@ -20,7 +20,9 @@ A read that can take many seconds starts early, 1 minute before its row is due. 
 row are thus up to 1 minute older than its time. When the answer is not there in time, there is no row, and the daemon
 does not ask again until the answer is there.
 
-These are daemon threads, so a stop does not wait for them.
+Each exporter also has its own thread. The main thread gives it rows and never waits for it. See `exporters.md`.
+
+All of these are daemon threads, so a stop does not wait for them.
 
 ## Resets
 
@@ -57,12 +59,25 @@ The file is `/etc/truenas_metrics.json`:
     "ignore_interfaces": ["ntb0"],
     "keep_fine_days": 7,
     "keep_5m_days": 30,
-    "keep_1h_days": 1825
+    "keep_1h_days": 1825,
+    "exporters": [
+        {
+            "type": "graphite",
+            "name": "lab",
+            "interval": 60,
+            "collectors": [],
+            "host": "192.0.2.10",
+            "port": 2003,
+            "prefix": "truenas",
+            "namespace": "nas1"
+        }
+    ]
 }
 ```
 
 `controller` is empty on a system without HA. `keep_fine_days` is for the 5 second and the 1 minute rows. `config.py`
-writes and reads the file, so both sides agree on the format.
+writes and reads the file, so both sides agree on the format. An exporter without a list of `collectors` sends all of
+them.
 
 Each setting must be there. The daemon does not use a default value for a missing one, because a limit that is lower
 than the one of the user would delete history.
@@ -94,6 +109,7 @@ only on the active controller of a system with HA.
 | A write fails, for example on a full pool | The open transaction is lost. The database is opened again at the next tick. |
 | The database is damaged | The three files are deleted, and an empty database starts. |
 | Old rows cannot be deleted | The recording continues. |
+| An exporter cannot send its rows | They wait for the next batch. The recording continues. |
 | The main thread hangs for 60 seconds | Python writes the stacks of all threads to the journal one time. |
 
 After a failed write, the daemon must open the database again. SQLite has dropped the whole transaction, which can

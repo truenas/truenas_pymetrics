@@ -14,6 +14,8 @@ import time
 from truenas_pymetrics.clock import Tick, TickClock
 from truenas_pymetrics.collectors import COLLECTORS, CollectorSpec, Options
 from truenas_pymetrics.config import DATABASE_PATH, Config, ConfigError, load_config
+from truenas_pymetrics.export import ExporterThread
+from truenas_pymetrics.exporters import create_exporter
 from truenas_pymetrics.log import RepeatLog
 from truenas_pymetrics.notify import notify
 from truenas_pymetrics.recorder import Recorder
@@ -50,6 +52,7 @@ class Daemon:
         self.sources = [Source(spec, options) for spec in self.collectors if spec.runs_in == "main"]
         self.threads = [ThreadSource(Source(spec, options)) for spec in self.collectors if spec.runs_in == "thread"]
         self.early = [EarlySource(Source(spec, options)) for spec in self.collectors if spec.runs_in == "early"]
+        self.exporters = [ExporterThread(exporter, create_exporter(exporter)) for exporter in config.exporters]
         self.recorder: Recorder | None = None
         self.error: str | None = None
         self.skipped = 0
@@ -73,6 +76,8 @@ class Daemon:
                 "Skipped %d ticks. The slowest collector was %s with %.2f s", len(tick.missed), *self.slowest
             )
         readings = self.read(tick.ts)
+        for exporter in self.exporters:
+            exporter.put(tick.ts, readings)
         try:
             if self.recorder is None:
                 self.recorder = self.open()
