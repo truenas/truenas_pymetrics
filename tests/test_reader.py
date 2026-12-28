@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 import sqlite3
 import threading
@@ -8,6 +9,7 @@ import time
 import pytest
 
 from tests.specs import COLLECTORS, DISK, NEWER_DISK, T0, TEMPERATURE, sample
+from truenas_pymetrics.collectors import Field
 from truenas_pymetrics.store.reader import QueryTooLargeError, Reader, natural_key
 from truenas_pymetrics.store.writer import Run, Writer
 
@@ -86,6 +88,24 @@ def test_readers_that_start_together_do_not_lock_each_other_out(path: Path) -> N
         for thread in threads:
             thread.join()
     assert errors == []
+
+
+def test_a_row_with_more_columns_than_the_arguments_of_a_function(path: Path) -> None:
+    fields = tuple(Field(name=f"f{number}", kind="gauge", unit="", description="") for number in range(250))
+    wide = replace(DISK, name="wide", fields=fields, peaks=())
+    writer = Writer(path, [wide])
+    for ts in (0, 5):
+        for key in ("a", "b"):
+            writer.write(wide, T0 + ts, {key: sample(*range(ts, ts + 250))})
+    writer.close()
+    with Reader(path) as reader:
+        assert reader.db is not None
+        # Newer versions of SQLite allow more than the one of TrueNAS
+        reader.db.setlimit(sqlite3.SQLITE_LIMIT_FUNCTION_ARG, 127)
+        result = reader.query(wide, [field.name for field in fields], T0, T0 + 5, 10)
+    assert [series.key for series in result.entities] == ["a", "b"]
+    for series in result.entities:
+        assert series.fields == {f"f{number}": [number, number + 5] for number in range(250)}
 
 
 def test_requested_keys_keep_their_order_and_unknown_ones_are_null(path: Path, writer: Writer) -> None:
