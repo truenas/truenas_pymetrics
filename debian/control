@@ -15,6 +15,7 @@ Architecture: all
 Depends: ${misc:Depends},
          ${python3:Depends},
          python3-truenas-pydisk,
+         python3-truenas-pylibzfs,
          python3-truenas-pynetif
 Description: System metrics of TrueNAS
  This package provides a daemon that records metrics of the system, such

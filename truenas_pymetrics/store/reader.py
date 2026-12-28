@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from itertools import batched
 import json
 from pathlib import Path
 import re
@@ -14,6 +15,7 @@ from truenas_pymetrics.store.plan import Grid, choose_table
 from truenas_pymetrics.store.schema import ALL_ENTITIES, Table, collector_tables
 
 __all__ = (
+    "ARGUMENTS",
     "LOCK_WAIT",
     "Entity",
     "QueryResult",
@@ -27,6 +29,8 @@ __all__ = (
 
 # How long a query waits for a locked database, in seconds
 LOCK_WAIT = 0.25
+# The most columns in one JSON array. The SQLite of TrueNAS allows 127 arguments for a function.
+ARGUMENTS = 100
 
 
 class QueryTooLargeError(Exception):
@@ -120,11 +124,16 @@ class Reader:
 
         Python gives up the GIL for each row that it gets from SQLite. While another thread is busy, it then waits up to
         5 ms for each row. All rows in one JSON text are one row for Python."""
-        names = ", ".join(f"c{number}" for number in range(width))
-        found = self.select(
-            f"WITH found({names}) AS ({sql}) SELECT json_group_array(json_array({names})) FROM found", args
-        )
-        return json.loads(found[0][0]) if found else []
+        names = [f"c{number}" for number in range(width)]
+        parts = [f"json_group_array(json_array({', '.join(part)}))" for part in batched(names, ARGUMENTS)]
+        found = self.select(f"WITH found({', '.join(names)}) AS ({sql}) SELECT {', '.join(parts)} FROM found", args)
+        if not found:
+            return []
+        arrays: list[list[list[Any]]] = [json.loads(text) for text in found[0]]
+        for array in arrays[1:]:
+            for row, rest in zip(arrays[0], array, strict=True):
+                row += rest
+        return arrays[0]
 
     def columns(self, table: str) -> frozenset[str]:
         """Return the names of the columns of a table. A missing table has none."""

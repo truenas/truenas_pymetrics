@@ -1,10 +1,12 @@
+from truenas_pymetrics.collectors.arc import ARC
 from truenas_pymetrics.collectors.cpu import CPU
 from truenas_pymetrics.collectors.disk import DISK
 from truenas_pymetrics.collectors.memory import MEMORY
 from truenas_pymetrics.collectors.net import NET
+from truenas_pymetrics.collectors.pool_usage import POOL_USAGE
 from truenas_pymetrics.collectors.spec import Collector, CollectorSpec, Field, Options, Peak, Sample
 from truenas_pymetrics.collectors.system import SYSTEM
 
 __all__ = ("COLLECTORS", "Collector", "CollectorSpec", "Field", "Options", "Peak", "Sample")
 
-COLLECTORS = (DISK, NET, CPU, MEMORY, SYSTEM)
+COLLECTORS = (DISK, NET, CPU, MEMORY, SYSTEM, ARC, POOL_USAGE)

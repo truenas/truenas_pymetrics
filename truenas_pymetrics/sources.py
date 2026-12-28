@@ -7,7 +7,10 @@ import time
 
 from truenas_pymetrics.collectors.spec import CollectorSpec, Options, Sample
 
-__all__ = ("Reading", "Source", "ThreadSource")
+__all__ = ("EARLY", "EarlySource", "Reading", "Source", "ThreadSource")
+
+# How many seconds before its row an early read starts
+EARLY = 60
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -87,3 +90,18 @@ class ThreadSource:
         if isinstance(answer, Exception):
             raise answer
         return answer
+
+
+class EarlySource(ThreadSource):
+    """Reads a collector in its own thread before its row is due, so that no tick waits for a slow read."""
+
+    def __init__(self, source: Source) -> None:
+        super().__init__(source)
+        # The time of the row that the last read is for
+        self.row: int | None = None
+
+    def prepare(self, ts: int) -> None:
+        """Start the read for the next row, unless the row is not due soon or an earlier read has not ended."""
+        row = (ts // self.spec.interval + 1) * self.spec.interval
+        if row != self.row and row - ts <= EARLY and self.ask():
+            self.row = row

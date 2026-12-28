@@ -28,10 +28,12 @@ truenas_pymetrics = ["py.typed"]
 [tool.mypy]
 strict = true
 files = ["truenas_pymetrics", "tests"]
+exclude = ["^tests/fakes/"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+# tests/fakes has a replacement for truenas_pylibzfs, which only builds with the ZFS of TrueNAS
+pythonpath = [".", "tests/fakes"]
 
 [tool.ruff]
 line-length = 120

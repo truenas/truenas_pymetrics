@@ -13,6 +13,7 @@ from tests.machine import SPEED, Machine
 from tests.specs import T0
 from truenas_pymetrics import daemon as module
 from truenas_pymetrics.config import Config, dump_config, load_config
+from truenas_pymetrics.sources import ThreadSource
 from truenas_pymetrics.store.reader import Reader
 from truenas_pymetrics.store.writer import Writer
 
@@ -230,6 +231,95 @@ def test_a_collector_that_hangs_in_its_thread(machine: Machine, monkeypatch: pyt
     missing = sorted(set(times) - set(values(machine, collector=1)))
     assert missing[:20] == list(range(T0 + 25, T0 + 125, 5))
     assert len(missing) == 21
+
+
+@pytest.fixture
+def early(machine: Machine, monkeypatch: pytest.MonkeyPatch) -> Machine:
+    """A machine whose slow collector reads early. An answer arrives before the next tick, unless "hangs" is set."""
+    machine.specs = (*machine.specs[:2], replace(machine.specs[2], runs_in="early"))
+    machine.daemon = machine.start()
+    ask = ThreadSource.ask
+
+    def ask_and_wait(source: ThreadSource) -> bool:
+        asked = ask(source)
+        while asked and "hangs" not in machine.hooks and source.answers.empty():
+            time.sleep(0.0001)
+        return asked
+
+    monkeypatch.setattr(ThreadSource, "ask", ask_and_wait)
+    return machine
+
+
+def test_an_early_read_starts_1_minute_before_its_row(early: Machine) -> None:
+    reads: list[int] = []
+    early.hooks["slow"] = lambda: reads.append(round(early.wall) - T0)
+    early.run(521)
+    # The next read starts one tick later, because its tick is skipped
+    early.sleep(23)
+    early.run(700)
+    early.daemon.stop()
+    # The daemon starts with a tick where a row is due, and this read has not started then
+    assert reads == [240, 545, 840, 1140]
+    fast, slow = values(early), values(early, collector=2)
+    assert list(slow) == [T0 + 300, T0 + 600, T0 + 900, T0 + 1200]
+    assert slow[T0 + 300] == fast[T0 + 240]
+    assert slow[T0 + 600] == fast[T0 + 545]
+
+
+def test_a_start_shortly_before_an_early_row(early: Machine, caplog: pytest.LogCaptureFixture) -> None:
+    early.sleep(270)
+    early.run(35)
+    early.daemon.stop()
+    assert list(values(early, collector=2)) == [T0 + 300]
+    assert not caplog.records
+
+
+def test_an_early_read_that_hangs(early: Machine, caplog: pytest.LogCaptureFixture) -> None:
+    release = threading.Event()
+    early.run(230)
+    early.hooks |= {"hangs": lambda: None, "slow": lambda: release.wait(10)}
+    begin = time.monotonic()
+    early.run(600)
+    assert time.monotonic() - begin < 2
+    del early.hooks["slow"]
+    release.set()
+    while early.daemon.early[0].answers.empty():
+        time.sleep(0.001)
+    del early.hooks["hangs"]
+    early.run(300)
+    early.hooks |= {"hangs": lambda: None, "slow": lambda: time.sleep(10)}
+    early.run(300)
+    begin = time.monotonic()
+    early.daemon.stop()
+    assert time.monotonic() - begin < 1
+    assert list(values(early)) == list(range(T0, max(values(early)) + 1, 5))
+    slow = values(early, collector=2)
+    # The late answer is thrown away
+    assert list(slow) == [T0 + 900]
+    assert slow[T0 + 900] > values(early)[T0 + 800]
+    assert [record.getMessage() for record in caplog.records] == ["The collector slow does not answer"]
+
+
+def test_an_early_read_that_fails(early: Machine, caplog: pytest.LogCaptureFixture) -> None:
+    def fail() -> None:
+        raise OSError("broken")
+
+    early.hooks["slow"] = fail
+    early.run(310)
+    del early.hooks["slow"]
+    early.run(300)
+    early.daemon.stop()
+    assert list(values(early, collector=2)) == [T0 + 600]
+    assert [record.getMessage() for record in caplog.records] == ["The collector slow failed: OSError: broken"]
+
+
+def test_an_early_read_is_not_the_slowest_collector(early: Machine, monkeypatch: pytest.MonkeyPatch) -> None:
+    lines: list[str] = []
+    monkeypatch.setattr(module, "notify", lines.append)
+    early.hooks["slow"] = lambda: time.sleep(0.05)
+    early.run(310)
+    assert len(lines) == 6
+    assert not [line for line in lines if "slowest collector slow" in line]
 
 
 def test_the_status_line(machine: Machine, monkeypatch: pytest.MonkeyPatch) -> None:

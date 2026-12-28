@@ -15,7 +15,8 @@ The module of a collector has a `CollectorSpec` with:
 - the reset fields. A lower value in one of them means that the kernel started the totals again.
 - the source fields. A change between null and a value in one of them means that the totals now come from another
   counter, which is also a reset.
-- where it runs. A read in the main thread must not block. Any other read has its own thread.
+- where it runs, which is `main`, `thread` or `early`. A read in the main thread must not block. The other two have
+  their own thread, and an early read starts 1 minute before its row is due. See `daemon.md`.
 - a class with `open()`, `read()` and `close()`
 
 The interval is not a setting, because it decides the names of the tables and the times that a query looks up.
@@ -105,6 +106,26 @@ The sources are `/proc/loadavg`, `/proc/uptime` and `/proc/stat`. The only entit
   when one of them starts again at zero, so the daemon extends it like the times of a disk.
 - `procs_running` is not a field, because it is the same number as `threads_running`.
 - There are no reset fields, because the totals start again only at a boot.
+
+## ARC
+
+The source is `/proc/spl/kstat/zfs/arcstats`, which `truenas_pylibzfs` reads. The only entity has the key `arc`.
+
+- The fields have the names of the kernel.
+- `meta`, `pd` and `pm` are shares and not sizes. The kernel stores them as a number from 0 to 2^32.
+- Some gauges are sums of a count for each CPU. The kernel does not read these counts at the same moment, so a sum can
+  be below zero, and the kernel then prints a number near 2^64. The database has null for it.
+- `memory_available_bytes` can really be below zero.
+- There are no reset fields, because the totals start again only at a boot.
+
+## Pool usage
+
+The values are `used` and `available` of the root dataset of each pool, as `zfs list` shows them. The size of the pool
+is not the same, because it includes the parity and the space that ZFS keeps for itself.
+
+- The key is the GUID of the pool, because a pool can get another name when it is imported.
+- ZFS gives no values for a pool whose I/O is suspended. They are null then, and the pool keeps its name.
+- The read can wait for the disks of a pool, so it starts early. While it hangs, no pool has a new row.
 
 ## Rates
 

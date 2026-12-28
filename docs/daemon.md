@@ -16,6 +16,10 @@ The main thread reads most collectors and is the only one that uses the database
 thread. The main thread waits at most 1 second for its answer. After that, it does not wait or ask again until the
 answer is there, and it throws the late answer away. A driver that hangs thus delays only one tick.
 
+A read that can take many seconds starts early, 1 minute before its row is due. No tick waits for it. The values in the
+row are thus up to 1 minute older than its time. When the answer is not there in time, there is no row, and the daemon
+does not ask again until the answer is there.
+
 These are daemon threads, so a stop does not wait for them.
 
 ## Resets
@@ -29,7 +33,7 @@ A reset is a time when totals started again. The daemon records one in these cas
 | A reset field went down, or the source of the totals changed | this one |
 | An entity comes back that was not in the last read. Its totals can be the same as before. | this one |
 
-A restart of the daemon alone is not a reset.
+A restart of the daemon alone is not a reset. An entity of a collector that has only gauges gets no reset of its own.
 
 ## Clock steps
 

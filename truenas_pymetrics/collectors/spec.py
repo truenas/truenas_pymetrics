@@ -68,8 +68,10 @@ class CollectorSpec:
     """The description of a collector.
 
     A lower value in a reset field means that the kernel started the totals again. A change between null and a value in
-    a source field means that the totals now come from another counter, which is also a reset. A read in the main thread
-    must not block. The other reads have their own thread."""
+    a source field means that the totals now come from another counter, which is also a reset.
+
+    A read in the main thread must not block. The other reads have their own thread. An early read can take up to 1
+    minute, because it starts that long before its row is due."""
 
     name: str
     interval: Literal[5, 60, 300]
@@ -78,7 +80,7 @@ class CollectorSpec:
     peaks: tuple[Peak, ...] = ()
     reset_fields: tuple[str, ...] = ()
     source_fields: tuple[str, ...] = ()
-    runs_in: Literal["main", "thread"] = "main"
+    runs_in: Literal["main", "thread", "early"] = "main"
 
     def index(self, field: str) -> int:
         return next(number for number, known in enumerate(self.fields) if known.name == field)
