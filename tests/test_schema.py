@@ -7,6 +7,7 @@ import sqlite3
 import pytest
 
 from tests.specs import ARC, COLLECTORS, DISK, NEWER_DISK, T0, TEMPERATURE, sample
+from truenas_pymetrics import collectors
 from truenas_pymetrics.store.reader import Reader
 from truenas_pymetrics.store.schema import collector_tables, is_damaged, open_database, table_columns
 from truenas_pymetrics.store.writer import Writer
@@ -21,6 +22,16 @@ def test_new_database_has_large_pages_and_all_tables(path: Path) -> None:
     tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     samples = {"disk_5s", "disk_5m", "disk_1h", "arc_1m", "arc_5m", "arc_1h", "disktemp_5m", "disktemp_1h"}
     assert tables == samples | {"entities", "runs", "resets"}
+    db.close()
+
+
+def test_each_real_collector_has_its_columns(path: Path) -> None:
+    db = open_database(path, collectors.COLLECTORS)
+    for collector in collectors.COLLECTORS:
+        for table in collector_tables(collector):
+            columns = table.fields + table.peaks
+            assert len(set(columns)) == len(columns)
+            assert table_columns(db, table.name) == {"ts", "entity_id", *columns}
     db.close()
 
 

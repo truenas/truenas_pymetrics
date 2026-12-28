@@ -86,6 +86,26 @@ the port counts all traffic.
 The source is `/proc/stat`, with one entity for the whole system and one for each thread. There are no reset fields,
 because `iowait` can go down.
 
+## Memory
+
+The source is `/proc/meminfo`. The only entity has the key `memory`, and all fields are gauges.
+
+- The names of the fields are the ones of the kernel in lower case, for example `mem_available` for `MemAvailable`.
+- The kernel writes `kB` for units of 1,024 bytes, so the unit is `KiB`.
+- `mem_available` does not include the ARC, although ZFS can free most of it. The kernel does not know about this.
+
+## System
+
+The sources are `/proc/loadavg`, `/proc/uptime` and `/proc/stat`. The only entity has the key `system`.
+
+- The load averages are in hundredths, because all values are integers.
+- `intr`, `ctxt`, `processes` and `procs_blocked` have the names that they have in `/proc/stat`. `processes` also counts
+  threads.
+- The kernel adds up `intr` from counts for each CPU, and some of these have only 32 bits. The total goes down by 2^32
+  when one of them starts again at zero, so the daemon extends it like the times of a disk.
+- `procs_running` is not a field, because it is the same number as `threads_running`.
+- There are no reset fields, because the totals start again only at a boot.
+
 ## Rates
 
 A client calculates each rate from two totals. `rates.py` has the rules, and a client in another language can use the
