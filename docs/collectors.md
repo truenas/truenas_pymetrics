@@ -127,6 +127,36 @@ is not the same, because it includes the parity and the space that ZFS keeps for
 - ZFS gives no values for a pool whose I/O is suspended. They are null then, and the pool keeps its name.
 - The read can wait for the disks of a pool, so it starts early. While it hangs, no pool has a new row.
 
+## CPU temperature
+
+The source is `/sys/class/hwmon`. The entities have the keys of the CPU collector, so each thread has the temperature of
+its core, and `cpu` has the average of all cores. A system without a sensor, such as a virtual machine, has no rows.
+`cpu_sensors.py` finds the sensor of each core.
+
+- An Intel chip has a sensor for each core, and the labels have the numbers of the package and of the core.
+- An AMD chip has a sensor for each CCD, which is a die with some of the cores. The kernel does not say which cores
+  these are. The order of the labels is the order of the core numbers, and the cores of a CCD share their L3 cache. A
+  load on one CCD after the other of an EPYC 7513 has shown this.
+- The numbers of the CCDs can have gaps. The labels of an EPYC 7513 are `Tccd1`, `Tccd3`, `Tccd5` and `Tccd7`.
+- The NUMA node of an AMD chip does not give its package, because it is 0 for the chips of all packages. The order of
+  the PCI addresses is the order of the packages.
+- Some AMD CPUs have only `Tctl`, and all cores of the package get it. When the CCDs do not fit the L3 caches, `Tctl` is
+  used too, because a value of the wrong cores would be worse.
+- `Tdie` comes first when a chip has it. The kernel shows it only for CPUs whose `Tctl` is too high.
+- The sensors are searched again when a driver loads or when a CPU goes offline.
+
+## Disk temperature
+
+The values come from `read_temperature` of `truenas_pydisk`, and the keys are the ones of the disk collector. A disk
+without a sensor has null.
+
+- Each read is a command to the disk. A SATA disk runs it alone, so it waits until the requests before it have ended.
+  This is why the interval is 5 minutes, and why `metrics.live` does not have this collector.
+- 8 disks are read at the same time. A read that takes longer than 2 seconds makes room for another one, so that disks
+  that hang do not stop the others. There are at most 128 threads.
+- The read ends after 50 seconds. A disk that has not answered has no row, and it is not read again until it answers.
+- A disk that gets another key during the read has no row, because its temperature can be from the old disk.
+
 ## Rates
 
 A client calculates each rate from two totals. `rates.py` has the rules, and a client in another language can use the

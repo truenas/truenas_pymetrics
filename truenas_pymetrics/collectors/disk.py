@@ -5,7 +5,6 @@ from pathlib import Path
 import time
 
 from truenas_pymetrics.collectors.spec import CollectorSpec, Field, Options, Peak, Sample
-from truenas_pymetrics.disks import DiskKeys
 from truenas_pymetrics.rates import field_rate
 
 __all__ = ("DISK", "FIELDS", "KEY_WAIT", "RESET_FIELDS", "RESET_INDEXES", "SECOND_REFRESH", "DiskCollector")
@@ -39,9 +38,9 @@ SECOND_REFRESH = 60.0
 
 
 class DiskCollector:
-    def __init__(self, options: Options, path: Path = Path("/proc/diskstats"), disks: DiskKeys | None = None) -> None:
+    def __init__(self, options: Options, path: Path = Path("/proc/diskstats")) -> None:
         self.path = path
-        self.disks = DiskKeys() if disks is None else disks
+        self.disks = options.disks
         self.file: BufferedReader | None = None
         self.devices: frozenset[str] | None = None
         self.counts: dict[str, tuple[int, ...]] = {}
