@@ -29,6 +29,7 @@ class CollectorState:
     def __init__(self, collector: CollectorSpec) -> None:
         self.collector = collector
         self.short = tuple(field.bits32 for field in collector.fields)
+        self.has_totals = any(field.kind == "total" for field in collector.fields)
         self.reset_indexes = tuple(collector.index(name) for name in collector.reset_fields)
         self.source_indexes = tuple(collector.index(name) for name in collector.source_fields)
         self.previous: dict[str, Previous] = {}
@@ -62,7 +63,7 @@ class CollectorState:
             before = self.previous.get(key)
             if before is None:
                 # The counts of a disk that is connected again can be the same as before
-                if not self.fresh and is_stored(key):
+                if self.has_totals and not self.fresh and is_stored(key):
                     resets.append(key)
             elif self.is_reset(before, sample):
                 resets.append(key)

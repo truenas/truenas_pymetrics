@@ -17,7 +17,7 @@ from truenas_pymetrics.config import DATABASE_PATH, Config, ConfigError, load_co
 from truenas_pymetrics.log import RepeatLog
 from truenas_pymetrics.notify import notify
 from truenas_pymetrics.recorder import Recorder
-from truenas_pymetrics.sources import Reading, Source, ThreadSource
+from truenas_pymetrics.sources import EarlySource, Reading, Source, ThreadSource
 from truenas_pymetrics.store.retention import Limits
 from truenas_pymetrics.store.schema import is_damaged
 
@@ -49,6 +49,7 @@ class Daemon:
         options = Options(ignore_interfaces=frozenset(config.ignore_interfaces))
         self.sources = [Source(spec, options) for spec in self.collectors if spec.runs_in == "main"]
         self.threads = [ThreadSource(Source(spec, options)) for spec in self.collectors if spec.runs_in == "thread"]
+        self.early = [EarlySource(Source(spec, options)) for spec in self.collectors if spec.runs_in == "early"]
         self.recorder: Recorder | None = None
         self.error: str | None = None
         self.skipped = 0
@@ -95,21 +96,30 @@ class Daemon:
                 except Exception as error:
                     self.collector_failed(source.spec, error)
         for thread in asked:
-            try:
-                reading = thread.answer(end - time.monotonic())
-            except Exception as error:
-                self.collector_failed(thread.spec, error)
-                continue
-            if reading is None:
-                self.log.error((thread.spec.name, "late"), "The collector %s does not answer", thread.spec.name)
-            else:
-                readings.append(reading)
+            readings += self.answer(thread, end - time.monotonic())
         slowest = max(readings, key=lambda reading: reading.seconds, default=None)
         if slowest is not None:
             self.slowest = slowest.collector.name, slowest.seconds
             if self.slowest[1] >= self.slowest_of_minute[1]:
                 self.slowest_of_minute = self.slowest
+        # These are not among the slowest collectors, because no tick waits for them
+        for early in self.early:
+            if early.row == ts:
+                readings += self.answer(early, 0)
+            early.prepare(ts)
         return readings
+
+    def answer(self, thread: ThreadSource, seconds: float) -> list[Reading]:
+        """Return the answer of a collector with its own thread, or nothing when there is none in the given time."""
+        try:
+            reading = thread.answer(seconds)
+        except Exception as error:
+            self.collector_failed(thread.spec, error)
+            return []
+        if reading is None:
+            self.log.error((thread.spec.name, "late"), "The collector %s does not answer", thread.spec.name)
+            return []
+        return [reading]
 
     def open(self) -> Recorder:
         limits = Limits(

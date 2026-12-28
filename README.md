@@ -19,6 +19,9 @@ mypy --platform linux
 pytest
 ```
 
+`truenas_pylibzfs` only builds with the ZFS of TrueNAS. The tests use the replacement in `tests/fakes/`. For mypy, copy
+the directory `stubs` of that library into the site packages as `truenas_pylibzfs`, as `tests.yml` does.
+
 ## License
 
 LGPL-3.0-or-later. See `LICENSE`.

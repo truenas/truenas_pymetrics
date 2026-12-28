@@ -19,5 +19,9 @@ jobs:
       with:
         python-version: '3.13'
     - run: pip install mypy pytest git+https://github.com/truenas/truenas_pydisk git+https://github.com/truenas/truenas_pynetif
+    # This library only builds with the ZFS of TrueNAS, so mypy gets its stubs and the tests use tests/fakes
+    - run: |
+        git clone --depth 1 https://github.com/truenas/truenas_pylibzfs "$RUNNER_TEMP/pylibzfs"
+        cp -r "$RUNNER_TEMP/pylibzfs/stubs" "$(python -c 'import site; print(site.getsitepackages()[0])')/truenas_pylibzfs"
     - run: mypy
     - run: pytest
