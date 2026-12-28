@@ -1,4 +1,5 @@
 from truenas_pymetrics.collectors.arc import ARC
+from truenas_pymetrics.collectors.container import CONTAINER
 from truenas_pymetrics.collectors.cpu import CPU
 from truenas_pymetrics.collectors.cpu_temperature import CPU_TEMPERATURE
 from truenas_pymetrics.collectors.disk import DISK
@@ -11,4 +12,4 @@ from truenas_pymetrics.collectors.system import SYSTEM
 
 __all__ = ("COLLECTORS", "Collector", "CollectorSpec", "Field", "Options", "Peak", "Sample")
 
-COLLECTORS = (DISK, NET, CPU, MEMORY, SYSTEM, ARC, POOL_USAGE, CPU_TEMPERATURE, DISK_TEMPERATURE)
+COLLECTORS = (DISK, NET, CPU, MEMORY, SYSTEM, ARC, POOL_USAGE, CPU_TEMPERATURE, DISK_TEMPERATURE, CONTAINER)

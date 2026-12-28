@@ -1,0 +1,140 @@
+@@cpu.stat
+usage_usec 10046059
+user_usec 3797218
+system_usec 6248840
+nice_usec 0
+nr_periods 0
+nr_throttled 0
+throttled_usec 0
+nr_bursts 0
+burst_usec 0
+@@memory.current
+39301120
+@@pids.current
+12
+@@io.stat
+259:22 rbytes=260833280 wbytes=0 rios=3980 wios=0 dbytes=0 dios=0
+259:4 rbytes=349704192 wbytes=0 rios=5337 wios=0 dbytes=0 dios=0
+259:5 rbytes=357695488 wbytes=0 rios=5458 wios=0 dbytes=0 dios=0
+259:14 rbytes=287571968 wbytes=0 rios=4388 wios=0 dbytes=0 dios=0
+259:26 rbytes=300744704 wbytes=0 rios=4589 wios=0 dbytes=0 dios=0
+259:20 rbytes=372572160 wbytes=0 rios=5685 wios=0 dbytes=0 dios=0
+259:24 rbytes=355074048 wbytes=0 rios=5418 wios=0 dbytes=0 dios=0
+259:8 rbytes=380370944 wbytes=0 rios=5804 wios=0 dbytes=0 dios=0
+259:12 rbytes=343408640 wbytes=0 rios=5240 wios=0 dbytes=0 dios=0
+259:16 rbytes=306315264 wbytes=0 rios=4674 wios=0 dbytes=0 dios=0
+259:10 rbytes=396427264 wbytes=0 rios=6049 wios=0 dbytes=0 dios=0
+259:18 rbytes=380043264 wbytes=0 rios=5799 wios=0 dbytes=0 dios=0
+@@memory.stat
+anon 10194944
+file 23257088
+kernel 3809280
+kernel_stack 114688
+pagetables 593920
+sec_pagetables 0
+percpu 757640
+sock 0
+vmalloc 413696
+shmem 81920
+zswap 0
+zswapped 0
+file_mapped 15958016
+file_dirty 0
+file_writeback 0
+swapcached 0
+anon_thp 0
+file_thp 0
+shmem_thp 0
+inactive_anon 0
+active_anon 10252288
+inactive_file 0
+active_file 23199744
+unevictable 0
+slab_reclaimable 1027616
+slab_unreclaimable 872720
+slab 1900336
+workingset_refault_anon 0
+workingset_refault_file 0
+workingset_activate_anon 0
+workingset_activate_file 0
+workingset_restore_anon 0
+workingset_restore_file 0
+workingset_nodereclaim 0
+pgdemote_kswapd 0
+pgdemote_direct 0
+pgdemote_khugepaged 0
+pgdemote_proactive 0
+pgpromote_success 0
+pgscan 0
+pgsteal 0
+pswpin 0
+pswpout 0
+pgscan_kswapd 0
+pgscan_direct 0
+pgscan_khugepaged 0
+pgscan_proactive 0
+pgsteal_kswapd 0
+pgsteal_direct 0
+pgsteal_khugepaged 0
+pgsteal_proactive 0
+pgfault 112176
+pgmajfault 5676
+pgrefill 0
+pgactivate 0
+pgdeactivate 0
+pglazyfree 0
+pglazyfreed 0
+swpin_zero 0
+swpout_zero 0
+zswpin 0
+zswpout 0
+zswpwb 0
+thp_fault_alloc 0
+thp_collapse_alloc 0
+thp_swpout 0
+thp_swpout_fallback 0
+numa_pages_migrated 0
+numa_pte_updates 0
+numa_hint_faults 0
+@@cpu.pressure
+some avg10=0.00 avg60=0.00 avg300=0.00 total=5382
+full avg10=0.00 avg60=0.00 avg300=0.00 total=5373
+@@memory.pressure
+some avg10=0.00 avg60=0.00 avg300=0.00 total=0
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+@@io.pressure
+some avg10=0.00 avg60=0.00 avg300=0.01 total=164759
+full avg10=0.00 avg60=0.00 avg300=0.01 total=159361
+@@kstat
+383 1 0x01 30 8416 15574875132793 15980686069174
+name                            type data
+dataset_name                    7    tank/.truenas_containers/containers/test
+writes                          4    19763
+nwritten                        4    707812519
+reads                           4    59769
+nread                           4    3671149503
+nunlinks                        4    20010
+nunlinked                       4    20010
+zil_commit_count                4    1541
+zil_commit_writer_count         4    1541
+zil_commit_error_count          4    0
+zil_commit_stall_count          4    0
+zil_commit_suspend_count        4    0
+zil_commit_crash_count          4    0
+zil_itx_count                   4    23776
+zil_itx_indirect_count          4    4802
+zil_itx_indirect_bytes          4    629334016
+zil_itx_copied_count            4    18912
+zil_itx_copied_bytes            4    77459728
+zil_itx_needcopy_count          4    13
+zil_itx_needcopy_bytes          4    63624
+zil_itx_metaslab_normal_count   4    2125
+zil_itx_metaslab_normal_bytes   4    82476344
+zil_itx_metaslab_normal_write   4    90132480
+zil_itx_metaslab_normal_alloc   4    90132480
+zil_itx_metaslab_slog_count     4    0
+zil_itx_metaslab_slog_bytes     4    0
+zil_itx_metaslab_slog_write     4    0
+zil_itx_metaslab_slog_alloc     4    0
+zil_replay_split_merged         4    0
+zil_replay_split_dropped        4    0

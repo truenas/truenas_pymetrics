@@ -157,6 +157,35 @@ without a sensor has null.
 - The read ends after 50 seconds. A disk that has not answered has no row, and it is not read again until it answers.
 - A disk that gets another key during the read has no row, because its temperature can be from the old disk.
 
+## Containers
+
+The entities are the running containers, and the key is the UUID of the container. The collector finds them by their
+cgroups in `machine.slice`. Virtual machines and apps are not part of it. Not every value in a cgroup is right for a
+container on ZFS, so these were compared with programs that do a known amount of work.
+
+- Memory in use is `memory_current` minus `memory_file` plus `memory_shmem`. `memory_current` also has the pages of
+  mapped files, which stay there after the program ends, and the kernel frees them when it needs memory. Other tools
+  subtract only `inactive_file`, but ZFS keeps all of its pages in `active_file`.
+- The kernel adds up `memory_file` and `memory_shmem` with a delay of up to 2 seconds, so the result can be wrong for a
+  moment. Data in the ARC belongs to no container.
+- `threads` comes from `pids.current`, which counts threads and not processes. It includes `libvirt_lxc`, the process of
+  the host that starts the container.
+- `disk_rbytes` and `disk_rios` come from `io.stat`. They count each read from a disk that is not in the ARC, also for a
+  folder of the host in the container.
+- `io.stat` also has fields for writes, but these are always 0. ZFS writes in its own threads, and the kernel does not
+  know for whom. They are not stored, because a wrong 0 is worse than no value.
+- The fields that begin with `dataset_` come from the ZFS counters of the dataset that is the root directory of the
+  container. They also count data that is in the ARC. They do not have the I/O of a folder of the host, because other
+  programs can use the same dataset. Writes to such a folder are in no field.
+- The I/O pressure has the time that waits for reads. It leaves out most of the time that waits for synced writes,
+  because ZFS does not mark it as I/O.
+- The totals of a cgroup start again with the container. The ones of the dataset continue when it stays mounted.
+- The first process of a container has the root directory of the host for a moment, so the first row of a container can
+  have null in the fields that begin with `dataset_`.
+- The files are opened for each read. Open files would make a read one third faster, but each subscription of
+  `metrics.live` would then keep 9 files open for each container, and middleware can have 1,024.
+- The search for the dataset of a new container can wait for ZFS, so this collector has its own thread.
+
 ## Rates
 
 A client calculates each rate from two totals. `rates.py` has the rules, and a client in another language can use the
