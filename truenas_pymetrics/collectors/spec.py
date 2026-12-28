@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Protocol
+
+from truenas_pymetrics.disks import DiskKeys
 
 __all__ = ("Collector", "CollectorSpec", "Field", "Options", "Peak", "Sample", "Values")
 
@@ -48,9 +50,10 @@ class Sample:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Options:
-    """The settings that a collector can use."""
+    """The settings that a collector can use, and the disks that the disk collector finds for the others."""
 
     ignore_interfaces: frozenset[str] = frozenset()
+    disks: DiskKeys = field(default_factory=DiskKeys)
 
 
 class Collector(Protocol):

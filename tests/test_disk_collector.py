@@ -41,7 +41,7 @@ class Bench:
         self.path = path / "diskstats"
         self.system = system
         self.keys = FakeKeys(system)
-        self.collector = DiskCollector(Options(), self.path, self.keys)
+        self.collector = DiskCollector(Options(disks=self.keys), self.path)
 
     def read(self, reads: dict[str, int]) -> dict[str, tuple[str, int | None]]:
         """Read disks with the given counts and return the name and the count for each key."""
@@ -62,7 +62,7 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 def test_the_values_are_the_ones_of_the_kernel(tmp_path: Path) -> None:
     path = tmp_path / "diskstats"
     path.write_text(REAL)
-    collector = DiskCollector(Options(), path, FakeKeys({"sda": "A", "sdj": "J"}))
+    collector = DiskCollector(Options(disks=FakeKeys({"sda": "A", "sdj": "J"})), path)
     collector.open()
     expected = {
         "A": Sample(name="sda", values=(83, 0, 10264, 30, 0, 0, 0, 0, 2, 32, 30, 5, 6, 7, 8, 0, 0)),
@@ -82,7 +82,7 @@ def test_the_values_are_the_ones_of_the_kernel(tmp_path: Path) -> None:
 def test_an_older_kernel_has_fewer_fields(tmp_path: Path) -> None:
     path = tmp_path / "diskstats"
     path.write_text("8 0 sda 1 2 3 4 5 6 7 8 9 10 11\n")
-    collector = DiskCollector(Options(), path, FakeKeys({"sda": "A"}))
+    collector = DiskCollector(Options(disks=FakeKeys({"sda": "A"})), path)
     collector.open()
     assert collector.read()["A"].values == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, None, None, None, None, None, None)
     collector.close()
