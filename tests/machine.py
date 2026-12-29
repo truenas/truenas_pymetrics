@@ -10,7 +10,7 @@ from truenas_pymetrics.clock import TickClock
 from truenas_pymetrics.collectors.spec import CollectorSpec, Field, Options, Peak, Sample
 from truenas_pymetrics.config import Config
 from truenas_pymetrics.daemon import Daemon
-from truenas_pymetrics.rates import field_rate, rate
+from truenas_pymetrics.rates import field_rate, rates
 from truenas_pymetrics.store.reader import Reader
 
 # The kernel counts this many units each second for each entity
@@ -123,9 +123,7 @@ class Machine:
                 return {}
             query = reader.query(spec, [field], first, last, (last - first) // spec.interval + 2)
         for series in query.entities:
-            points = [(ts, value) for ts, value in zip(query.ts, series.fields[field]) if value is not None]
-            pairs = zip(points, points[1:])
-            found = [(ts2, rate(value1, value2, ts1, ts2, series.resets)) for (ts1, value1), (ts2, value2) in pairs]
+            found = zip(query.ts, rates(query.ts, series.fields[field], series.resets), strict=True)
             result[series.key] = [(ts, value) for ts, value in found if value is not None]
         return result
 
@@ -133,8 +131,8 @@ class Machine:
         """Check that no rate is false and return how many there are."""
         count = 0
         for collector in range(len(self.specs)):
-            for key, rates in self.rates(collector).items():
-                wrong = [(ts, value) for ts, value in rates if abs(value - SPEED) > SPEED * 0.01]
+            for key, found in self.rates(collector).items():
+                wrong = [(ts, value) for ts, value in found if abs(value - SPEED) > SPEED * 0.01]
                 assert not wrong, (self.specs[collector].name, key, wrong[:5])
-                count += len(rates)
+                count += len(found)
         return count

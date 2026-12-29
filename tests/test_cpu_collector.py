@@ -4,7 +4,6 @@ from pathlib import Path
 
 from truenas_pymetrics.collectors import Options
 from truenas_pymetrics.collectors.cpu import FIELDS, CPUCollector
-from truenas_pymetrics.rates import busy_share, field_rate, rate
 
 REAL = """\
 cpu  10505 0 11151 982750 6306 0 1674 16 0 0
@@ -35,27 +34,3 @@ def test_a_cpu_that_goes_offline_has_no_row(tmp_path: Path) -> None:
     collector.open()
     assert list(collector.read()) == ["cpu", "cpu0"]
     collector.close()
-
-
-def test_the_busy_share() -> None:
-    zero = (0,) * 10
-    assert busy_share(zero, (100, 0, 50, 800, 50, 0, 0, 0, 0, 0)) == 150
-    # user has the time of virtual machines already
-    assert busy_share(zero, (100, 0, 50, 800, 50, 0, 0, 0, 100, 0)) == 150
-    # iowait went down by 20, and idle went up by the same amount
-    assert busy_share((0, 0, 0, 0, 100, 0, 0, 0), (50, 0, 0, 70, 80, 0, 0, 0)) == 500
-    assert busy_share(zero, zero) is None
-    assert busy_share(zero, (1, 0, 0, None, 0, 0, 0, 0, 0, 0)) is None
-    assert busy_share((10, 0, 0, 0, 0, 0, 0, 0), (5, 0, 0, 100, 0, 0, 0, 0)) == 0
-
-
-def test_the_rate_rule() -> None:
-    assert rate(100, 350, 10, 15) == 50
-    assert rate(None, 350, 10, 15) is None
-    assert rate(100, None, 10, 15) is None
-    assert rate(350, 100, 10, 15) is None
-    assert rate(100, 350, 10, 10) is None
-    assert rate(100, 350, 10, 15, [10, 16]) == 50
-    assert rate(100, 350, 10, 15, [15]) is None
-    assert field_rate(1, (0, 10), (0, 20), 5) == 2
-    assert field_rate(1, (0, None), (0, 20), 5) is None

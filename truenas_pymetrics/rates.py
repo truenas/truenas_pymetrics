@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from bisect import bisect_right
+from collections.abc import Iterable, Iterator, Sequence
 
-__all__ = ("busy_share", "field_rate", "rate")
+__all__ = ("busy_share", "busy_shares", "field_rate", "gauges", "rate", "rates", "spans")
 
 
 def rate(value1: int | None, value2: int | None, ts1: float, ts2: float, resets: Iterable[int] = ()) -> float | None:
@@ -38,3 +39,51 @@ def busy_share(old: tuple[int | None, ...], new: tuple[int | None, ...], seconds
     if total <= 0:
         return None
     return min(1000, max(0, round(busy * 1000 / total)))
+
+
+def spans(ts: Sequence[int], present: Iterable[bool], resets: Iterable[int] = ()) -> Iterator[tuple[int, int]]:
+    """Yield the indexes of each two points with data that follow each other, also when points between them are missing.
+
+    Two points are left out when the totals started again between them."""
+    order = sorted(resets)
+    before = None
+    for index, has_data in enumerate(present):
+        if not has_data:
+            continue
+        if before is not None and bisect_right(order, ts[before]) == bisect_right(order, ts[index]):
+            yield before, index
+        before = index
+
+
+def rates(ts: Sequence[int], values: Sequence[int | None], resets: Iterable[int] = ()) -> list[float | None]:
+    """Return the rate of a total at each point since the point before it. The first point never has one.
+
+    Missing points get the rate between the points around them, because the difference of two totals is exact for any
+    time. Without this rule, one missing row would look like a stop of all traffic."""
+    result: list[float | None] = [None] * len(ts)
+    for first, last in spans(ts, (value is not None for value in values), resets):
+        result[first + 1 : last + 1] = [rate(values[first], values[last], ts[first], ts[last])] * (last - first)
+    return result
+
+
+def busy_shares(
+    ts: Sequence[int], rows: Sequence[tuple[int | None, ...]], resets: Iterable[int] = ()
+) -> list[int | None]:
+    """Return the busy share of a CPU in thousandths at each point, with the same rules as for rates.
+
+    Each row has the values that busy_share needs."""
+    result: list[int | None] = [None] * len(ts)
+    for first, last in spans(ts, (None not in row[:8] for row in rows), resets):
+        result[first + 1 : last + 1] = [busy_share(rows[first], rows[last])] * (last - first)
+    return result
+
+
+def gauges(values: Sequence[int | None]) -> list[int | None]:
+    """Return the values of a gauge, where a single missing point has the value before it.
+
+    A longer gap stays, because nobody knows the values in it."""
+    result = list(values)
+    for index in range(1, len(values) - 1):
+        if values[index] is None and values[index + 1] is not None:
+            result[index] = values[index - 1]
+    return result
