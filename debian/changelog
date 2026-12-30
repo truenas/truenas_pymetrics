@@ -1,3 +1,12 @@
+truenas-pymetrics (0.2.0-0~truenas+1) unstable; urgency=medium
+
+  * Add the UPS collector, which reads a UPS from the server of Network UPS
+    Tools once a minute.
+  * The configuration file has the new settings ups_host, ups_port and
+    ups_identifier, and they must be there.
+
+ -- caleb <yocalebo@gmail.com>  Wed, 30 Dec 2026 00:00:00 +0000
+
 truenas-pymetrics (0.1.0-0~truenas+1) unstable; urgency=medium
 
   * Initial release
