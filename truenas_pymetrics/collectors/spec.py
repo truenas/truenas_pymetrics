@@ -50,14 +50,19 @@ class Sample:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Options:
-    """The settings that a collector can use, and the disks that the disk collector finds for the others."""
+    """The settings that a collector can use, and the disks that the disk collector finds for the others.
+
+    ups_host is empty on a system without a UPS."""
 
     ignore_interfaces: frozenset[str] = frozenset()
+    ups_host: str = ""
+    ups_port: int = 3493
+    ups_identifier: str = "ups"
     disks: DiskKeys = field(default_factory=DiskKeys)
 
 
 class Collector(Protocol):
-    """Reads one kernel source. read() gives the values for each key, exactly as the kernel has them."""
+    """Reads one source. read() gives the values for each key, exactly as the source has them."""
 
     def open(self) -> None: ...
 

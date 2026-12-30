@@ -9,7 +9,8 @@ from truenas_pymetrics.collectors.net import NET
 from truenas_pymetrics.collectors.pool_usage import POOL_USAGE
 from truenas_pymetrics.collectors.spec import Collector, CollectorSpec, Field, Options, Peak, Sample
 from truenas_pymetrics.collectors.system import SYSTEM
+from truenas_pymetrics.collectors.ups import UPS
 
 __all__ = ("COLLECTORS", "Collector", "CollectorSpec", "Field", "Options", "Peak", "Sample")
 
-COLLECTORS = (DISK, NET, CPU, MEMORY, SYSTEM, ARC, POOL_USAGE, CPU_TEMPERATURE, DISK_TEMPERATURE, CONTAINER)
+COLLECTORS = (DISK, NET, CPU, MEMORY, SYSTEM, ARC, POOL_USAGE, CPU_TEMPERATURE, DISK_TEMPERATURE, CONTAINER, UPS)

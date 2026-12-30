@@ -48,7 +48,12 @@ class Daemon:
         self.clock = clock
         self.collectors = tuple(collectors)
         self.log = RepeatLog(logger)
-        options = Options(ignore_interfaces=frozenset(config.ignore_interfaces))
+        options = Options(
+            ignore_interfaces=frozenset(config.ignore_interfaces),
+            ups_host=config.ups_host,
+            ups_port=config.ups_port,
+            ups_identifier=config.ups_identifier,
+        )
         self.sources = [Source(spec, options) for spec in self.collectors if spec.runs_in == "main"]
         self.threads = [ThreadSource(Source(spec, options)) for spec in self.collectors if spec.runs_in == "thread"]
         self.early = [EarlySource(Source(spec, options)) for spec in self.collectors if spec.runs_in == "early"]

@@ -21,13 +21,18 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Config:
-    """The settings of the daemon. The controller is empty on a system without HA."""
+    """The settings of the daemon.
+
+    The controller is empty on a system without HA, and ups_host is empty on a system without a UPS."""
 
     controller: str = ""
     ignore_interfaces: tuple[str, ...] = ()
     keep_fine_days: int = 7
     keep_5m_days: int = 30
     keep_1h_days: int = 1825
+    ups_host: str = ""
+    ups_port: int = 3493
+    ups_identifier: str = "ups"
     exporters: tuple[ExporterConfig, ...] = ()
 
 
@@ -51,13 +56,16 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
     if not isinstance(data, dict) or data.keys() != names:
         raise ConfigError(f"{path} must have exactly these settings: {', '.join(sorted(names))}")
     interfaces = data["ignore_interfaces"]
-    if not isinstance(data["controller"], str):
-        raise ConfigError("controller must be a text")
+    for name in ("controller", "ups_host", "ups_identifier"):
+        if not isinstance(data[name], str):
+            raise ConfigError(f"{name} must be a text")
     if not isinstance(interfaces, list) or not all(isinstance(name, str) for name in interfaces):
         raise ConfigError("ignore_interfaces must be a list of names")
     for name in ("keep_fine_days", "keep_5m_days", "keep_1h_days"):
         if type(data[name]) is not int or data[name] < 1:
             raise ConfigError(f"{name} must be a number of days")
+    if type(data["ups_port"]) is not int:
+        raise ConfigError("ups_port must be a number")
     if not isinstance(data["exporters"], list):
         raise ConfigError("exporters must be a list")
     exporters = tuple(load_exporter(exporter) for exporter in data["exporters"])

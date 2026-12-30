@@ -23,6 +23,9 @@ def test_the_file_has_all_settings(tmp_path: Path) -> None:
         keep_fine_days=3,
         keep_5m_days=40,
         keep_1h_days=500,
+        ups_host="192.0.2.2",
+        ups_port=3494,
+        ups_identifier="rack.1",
         exporters=(GRAPHITE, GraphiteConfig(name="other", host="graphite", port=1, prefix="a.b", namespace="c")),
     )
     path = tmp_path / "config.json"
@@ -40,6 +43,10 @@ def test_the_file_has_all_settings(tmp_path: Path) -> None:
         {"controller": None},
         {"ignore_interfaces": "ntb0"},
         {"ignore_interfaces": [1]},
+        {"ups_host": None},
+        {"ups_port": "3493"},
+        {"ups_port": True},
+        {"ups_identifier": 1},
         {"other": 1},
         {"exporters": None},
         {"exporters": [1]},
