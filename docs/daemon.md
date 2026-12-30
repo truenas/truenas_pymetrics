@@ -60,6 +60,9 @@ The file is `/etc/truenas_metrics.json`:
     "keep_fine_days": 7,
     "keep_5m_days": 30,
     "keep_1h_days": 1825,
+    "ups_host": "localhost",
+    "ups_port": 3493,
+    "ups_identifier": "ups",
     "exporters": [
         {
             "type": "graphite",
@@ -75,9 +78,9 @@ The file is `/etc/truenas_metrics.json`:
 }
 ```
 
-`controller` is empty on a system without HA. `keep_fine_days` is for the 5 second and the 1 minute rows. `config.py`
-writes and reads the file, so both sides agree on the format. An exporter without a list of `collectors` sends all of
-them.
+`controller` is empty on a system without HA, and `ups_host` is empty on a system without a UPS. `keep_fine_days` is
+for the 5 second and the 1 minute rows. `config.py` writes and reads the file, so both sides agree on the format. An
+exporter without a list of `collectors` sends all of them.
 
 Each setting must be there. The daemon does not use a default value for a missing one, because a limit that is lower
 than the one of the user would delete history.

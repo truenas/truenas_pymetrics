@@ -1,7 +1,7 @@
 # Collectors
 
-A collector reads one kernel source and returns its values. It calculates no rates, and it does not know about the
-database or the daemon.
+A collector reads one source and returns its values. It calculates no rates, and it does not know about the database or
+the daemon.
 
 Each size is in bytes. The kernel counts some sizes in sectors of 512 bytes or in KiB, and the collector multiplies
 these, which loses nothing. A client then needs no rule for each collector.
@@ -190,6 +190,20 @@ container on ZFS, so these were compared with programs that do a known amount of
 - The files are opened for each read. Open files would make a read one third faster, but each subscription of
   `metrics.live` would then keep 9 files open for each container, and middleware can have 1,024.
 - The search for the dataset of a new container can wait for ZFS, so this collector has its own thread.
+
+## UPS
+
+The source is the server of Network UPS Tools (NUT) at the `ups_host`, `ups_port` and `ups_identifier` of the
+configuration. It runs on TrueNAS or on another system that has the UPS. The only entity has the key `ups`, and its name
+is the identifier.
+
+- The collector sends `LIST VAR <identifier>` over TCP. This needs no password.
+- All fields are gauges. The names are the ones of NUT without the dots, but `ups.load` is `load` and `ups.temperature`
+  is `temperature`. Many UPSes have only some of the values, and the others are null.
+- There is no row when the server cannot be reached, does not know the UPS or has only old values. This is no error in
+  the log, because the service can be stopped and middleware has alerts for a UPS that is lost.
+- The server has 0.8 seconds for its answer, which is less than a tick waits. The search for the address of a host name
+  has no time limit, so this collector has its own thread.
 
 ## Rates
 
