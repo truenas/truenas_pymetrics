@@ -1,9 +1,6 @@
 [Unit]
 Description=TrueNAS metrics
 Documentation=https://github.com/truenas/truenas_pymetrics
-# netdata and this service never run at the same time
-Conflicts=netdata.service
-After=netdata.service
 StartLimitIntervalSec=0
 
 [Service]
