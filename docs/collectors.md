@@ -132,6 +132,32 @@ is not the same, because it includes the parity and the space that ZFS keeps for
 - ZFS gives no values for a pool whose I/O is suspended. They are null then, and the pool keeps its name.
 - The read can wait for the disks of a pool, so it starts early. While it hangs, no pool has a new row.
 
+## Pool I/O
+
+The source is `iostat(extended=True)` of `truenas_pylibzfs`. `pool_io` has the pools, and `vdev_io` has the top-level
+vdevs of the kinds data, special, dedup, log and cache. Both have the same fields. They are separate, so that an
+exporter can send only the pools, and because an exporter uses the name of a pool and the key of a vdev.
+
+- The key is the GUID. The name of a vdev is `<pool>/<kind>/<vdev>`, for example `tank/log/sdb`. When the vdev is one
+  disk, ZFS has only the name or the UUID of its partition, so the collector looks up the name of the disk.
+- The totals are the sums of the disks. They have the parity, all copies of a mirror and the I/O of a scrub, so they are
+  not what a client wrote. ZFS does not add the cache vdevs to the totals of a pool.
+- The fields such as `rd_total_131us` are the latency histograms of ZFS. The number is the lower limit in µs, and the
+  limit of the next field is the upper one. The first field has all faster requests, and the last one has all slower
+  ones. A client can calculate a percentile for any time range from the changes of these totals, and it is exact to a
+  factor of 2.
+- `rd_total` and `wr_total` have the time from the queue of ZFS to the end, and `rd_disk` and `wr_disk` have only the
+  time in the disk. The difference of the averages is the wait in the queue. This is not true for percentiles.
+- ZFS always has 0 for the fragmentation of a pool in this source. The collector calculates it from the data vdevs, as
+  ZFS does for `zpool list`. A cache vdev has null.
+- The totals of a pool start again when it is imported. The sums also go down when a disk is replaced or removed, which
+  is a reset. A new disk starts at 0, so it is not a reset. All totals are reset fields, because the four totals of the
+  I/O can go up in the same minute while some buckets go down.
+- A vdev that is one disk gets another GUID when it becomes a mirror or when its disk is replaced. Its history then
+  starts again with the new key.
+- The single disks of a vdev are not here, because the disk collector has them.
+- The time of a read grows with the number of disks, so these collectors have their own threads.
+
 ## CPU temperature
 
 The source is `/sys/class/hwmon`. The entities have the keys of the CPU collector, so each thread has the temperature of
