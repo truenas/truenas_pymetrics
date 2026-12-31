@@ -113,6 +113,10 @@ These sizes are for the default limits, with `lz4` and without the parity of rai
 
 After 30 days only the `_1h` tables grow.
 
+The table does not include `pool_io` and `vdev_io`. A pool or a vdev needs 1.4 MB after 7 days, 4 MB after 1 year and
+10 MB after 5 years. This is 6 GB for 600 mirrors after 5 years. These numbers come from a simulation with the counters
+of real pools.
+
 ## Page size and record size
 
 These measurements have 1,200 simulated disks with 11 counters. The writes include the parity of raidz.

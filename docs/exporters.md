@@ -48,7 +48,8 @@ The exporter uses the plaintext protocol over TCP. The path of a value is
 `<prefix>.<namespace>.<collector>.<entity>.<field>`, for example `truenas.nas1.net.eno1.rx_bytes`.
 
 - The entity is the key and not the name, because `sda` can be another disk after a reboot. Only a pool has its name
-  there, because its key is a GUID that no user knows.
+  there, because its key is a GUID that no user knows. A vdev has its GUID, because its name can have the name of a
+  disk. `metrics.list` of middleware gives the name for each key.
 - Each character of a part that is not a letter, a digit, `-` or `_` is replaced with `_`. A dot separates the parts,
   and the prefix and the namespace can have more than one part.
 - A null value is not sent, because the protocol has no form for it.
@@ -60,7 +61,8 @@ The exporter uses the plaintext protocol over TCP. The path of a value is
 
 The storage interval of Graphite must be the same as the interval of the exporter. With a shorter one, `perSecond` has
 no result, because there are empty slots between the values. With a longer one, the gap after a failover is lost. An
-exporter with less than 60 seconds needs a separate storage rule of 60 seconds for the paths of `arc` and `system`.
+exporter with less than 60 seconds needs a separate storage rule of 60 seconds for the paths of the collectors with this
+interval, for example `arc` and `pool_io`.
 
 Graphite calculates the rates from the totals:
 

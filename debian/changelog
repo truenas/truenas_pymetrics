@@ -1,3 +1,10 @@
+truenas-pymetrics (0.3.0-0~truenas+1) unstable; urgency=medium
+
+  * Add the collectors pool_io and vdev_io, which record the I/O, the space
+    and the latency of each pool and of each of its vdevs once a minute.
+
+ -- caleb <yocalebo@gmail.com>  Thu, 31 Dec 2026 00:00:00 +0000
+
 truenas-pymetrics (0.2.1-0~truenas+1) unstable; urgency=medium
 
   * Remove netdata from the service file, because TrueNAS does not have
