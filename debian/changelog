@@ -1,3 +1,10 @@
+truenas-pymetrics (0.2.1-0~truenas+1) unstable; urgency=medium
+
+  * Remove netdata from the service file, because TrueNAS does not have
+    netdata any more.
+
+ -- caleb <yocalebo@gmail.com>  Thu, 31 Dec 2026 00:00:00 +0000
+
 truenas-pymetrics (0.2.0-0~truenas+1) unstable; urgency=medium
 
   * Add the UPS collector, which reads a UPS from the server of Network UPS
